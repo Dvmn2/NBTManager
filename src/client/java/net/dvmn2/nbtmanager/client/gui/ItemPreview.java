@@ -1,0 +1,165 @@
+package net.dvmn2.nbtmanager.client.gui;
+
+import net.dvmn2.nbtmanager.client.network.ItemData;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.world.ClientWorld;
+import net.minecraft.component.ComponentType;
+import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.ItemEnchantmentsComponent;
+import net.minecraft.component.type.LoreComponent;
+import net.minecraft.enchantment.Enchantment;
+import net.minecraft.item.ItemStack;
+import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKeys;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.Rarity;
+import net.minecraft.util.Unit;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.BiFunction;
+
+/**
+ * Builds the approximate item the editor shows: a copy of the client's item with the draft applied.
+ *
+ * <p>Covers names, lore, amount, durability, unbreakable, glint, rarity, stack size and enchantments.
+ * Attributes, tooltip flags, model data and persistent data are not previewed. Client thread only.
+ */
+public final class ItemPreview {
+
+    /** Text kind of a custom name in preview requests. */
+    public static final int KIND_CUSTOM_NAME = 0;
+    /** Text kind of an item name in preview requests. */
+    public static final int KIND_ITEM_NAME = 1;
+    /** Text kind of a lore line in preview requests. */
+    public static final int KIND_LORE = 2;
+
+    private static final Logger LOGGER = LoggerFactory.getLogger("nbtmanager");
+    private static final int MIN_AMOUNT = 1;
+    private static final int MAX_AMOUNT = 99;
+    private static final int GLINT_ON = 1;
+    private static final int GLINT_OFF = 2;
+    private static volatile boolean failureLogged;
+
+    private ItemPreview() {
+    }
+
+    /**
+     * Returns a copy of {@code base} with the draft applied; on any failure returns an unmodified copy.
+     *
+     * @param text resolves (kind, MiniMessage text) to the text the server rendered, or a placeholder
+     */
+    public static ItemStack build(ItemStack base, ItemData draft, MinecraftClient client,
+            BiFunction<Integer, String, Text> text) {
+        ItemStack stack = base.copy();
+        try {
+            apply(stack, draft, client, text);
+        } catch (RuntimeException ex) {
+            // The preview is cosmetic: never let a component mismatch break the editor.
+            if (!failureLogged) {
+                failureLogged = true;
+                LOGGER.warn("Could not build the item preview", ex);
+            }
+            return base.copy();
+        }
+        return stack;
+    }
+
+    private static void apply(ItemStack stack, ItemData draft, MinecraftClient client,
+            BiFunction<Integer, String, Text> text) {
+        ItemData.General general = draft.general();
+        setOrRestore(stack, DataComponentTypes.CUSTOM_NAME,
+                general.customName() == null ? null : text.apply(KIND_CUSTOM_NAME, general.customName()));
+        setOrRestore(stack, DataComponentTypes.ITEM_NAME,
+                general.itemName() == null ? null : text.apply(KIND_ITEM_NAME, general.itemName()));
+        setOrRestore(stack, DataComponentTypes.LORE, lore(draft.lore(), text));
+        setOrRestore(stack, DataComponentTypes.MAX_STACK_SIZE, general.maxStackSize());
+        setOrRestore(stack, DataComponentTypes.MAX_DAMAGE, general.maxDamage());
+        setOrRestore(stack, DataComponentTypes.UNBREAKABLE, general.unbreakable() ? Unit.INSTANCE : null);
+        setOrRestore(stack, DataComponentTypes.ENCHANTMENT_GLINT_OVERRIDE, glint(general.glint()));
+        setOrRestore(stack, DataComponentTypes.RARITY, rarity(general.rarity()));
+
+        stack.setCount(Math.max(MIN_AMOUNT, Math.min(MAX_AMOUNT, general.amount())));
+        if (general.damageable() && stack.isDamageable()) {
+            stack.setDamage(Math.max(0, general.damage()));
+        }
+
+        ClientWorld world = client.world;
+        if (world != null) {
+            Registry<Enchantment> registry = world.getRegistryManager().getOrThrow(RegistryKeys.ENCHANTMENT);
+            setOrRestore(stack, DataComponentTypes.ENCHANTMENTS,
+                    enchantments(registry, draft.enchants().enchantments()));
+            if (draft.enchants().storedSupported()) {
+                setOrRestore(stack, DataComponentTypes.STORED_ENCHANTMENTS,
+                        enchantments(registry, draft.enchants().stored()));
+            }
+        }
+    }
+
+    private static @Nullable LoreComponent lore(List<String> lines, BiFunction<Integer, String, Text> text) {
+        if (lines.isEmpty()) {
+            return null;
+        }
+        List<Text> rendered = new ArrayList<>(lines.size());
+        for (String line : lines) {
+            rendered.add(text.apply(KIND_LORE, line));
+        }
+        return new LoreComponent(rendered);
+    }
+
+    private static @Nullable Boolean glint(int mode) {
+        return switch (mode) {
+            case GLINT_ON -> Boolean.TRUE;
+            case GLINT_OFF -> Boolean.FALSE;
+            default -> null;
+        };
+    }
+
+    private static @Nullable Rarity rarity(String name) {
+        if (name.isEmpty()) {
+            return null;
+        }
+        try {
+            return Rarity.valueOf(name.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException ex) {
+            // An unknown rarity name simply keeps the item's own rarity in the preview.
+            return null;
+        }
+    }
+
+    private static @Nullable ItemEnchantmentsComponent enchantments(Registry<Enchantment> registry,
+            List<ItemData.EnchantEntry> entries) {
+        if (entries.isEmpty()) {
+            return null;
+        }
+        ItemEnchantmentsComponent.Builder builder = new ItemEnchantmentsComponent.Builder(
+                ItemEnchantmentsComponent.DEFAULT);
+        for (ItemData.EnchantEntry entry : entries) {
+            Identifier id = Identifier.tryParse(entry.key().trim());
+            int level = entry.level();
+            if (id != null && level >= 1) {
+                registry.getEntry(id).ifPresent(enchantment -> builder.set(enchantment, level));
+            }
+        }
+        return builder.build();
+    }
+
+    /** Sets the component, or restores the item's default when the draft has no value. */
+    private static <T> void setOrRestore(ItemStack stack, ComponentType<T> type, @Nullable T value) {
+        if (value != null) {
+            stack.set(type, value);
+            return;
+        }
+        T fallback = stack.getItem().getComponents().get(type);
+        if (fallback != null) {
+            stack.set(type, fallback);
+        } else {
+            stack.remove(type);
+        }
+    }
+}

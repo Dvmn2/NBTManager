@@ -1,0 +1,64 @@
+package net.dvmn2.nbtmanager.client.gui.tab;
+
+import net.dvmn2.nbtmanager.client.gui.EditorScreen;
+import net.dvmn2.nbtmanager.client.network.ItemData;
+import net.dvmn2.nbtmanager.client.network.ItemPayload;
+import net.dvmn2.nbtmanager.client.network.Tab;
+import net.dvmn2.nbtmanager.client.state.NBTManagerState;
+import net.minecraft.text.Text;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Edits which parts of the item tooltip are hidden. */
+public final class TooltipTab extends EditorTab {
+
+    private boolean hideTooltip;
+    private final Set<String> enabled;
+
+    public TooltipTab(EditorScreen screen, ItemPayload source, NBTManagerState.Hello hello) {
+        super(screen, source, hello);
+        hideTooltip = source.data().tooltip().hideTooltip();
+        enabled = new HashSet<>(source.data().tooltip().flags());
+    }
+
+    @Override
+    public Tab tab() {
+        return Tab.TOOLTIP;
+    }
+
+    @Override
+    protected List<Row> rows() {
+        List<Row> rows = new ArrayList<>();
+        rows.add(toggleRow(Text.translatable("nbtmanager.tooltip.hide_all"), () -> hideTooltip,
+                value -> hideTooltip = value));
+        for (String flag : source.allFlags()) {
+            rows.add(toggleRow(Text.literal(flag), () -> enabled.contains(flag), value -> {
+                if (value) {
+                    enabled.add(flag);
+                } else {
+                    enabled.remove(flag);
+                }
+            }));
+        }
+        return rows;
+    }
+
+    @Override
+    public ItemData merge(ItemData base) {
+        List<String> flags = new ArrayList<>();
+        for (String flag : source.allFlags()) {
+            if (enabled.contains(flag)) {
+                flags.add(flag);
+            }
+        }
+        for (String flag : base.tooltip().flags()) {
+            if (!source.allFlags().contains(flag) && enabled.contains(flag)) {
+                flags.add(flag);
+            }
+        }
+        return base.withTooltip(new ItemData.Tooltip(hideTooltip, List.copyOf(flags)));
+    }
+}

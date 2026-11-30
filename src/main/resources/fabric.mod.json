@@ -3,25 +3,15 @@
   "id": "nbtmanager",
   "version": "${version}",
   "name": "NBTManager",
-  "description": "",
-  "authors": [],
+  "description": "Client item editor for administrators, working together with the NBTManagerPlugin server plugin.",
+  "authors": ["DVMN2"],
   "contact": {},
   "license": "All-Rights-Reserved",
-  "icon": "assets/nbtmanager/icon.png",
   "environment": "client",
   "entrypoints": {
-    "fabric-datagen": [
-      "net.dvmn2.nbtmanager.client.NbtmanagerDataGenerator"
-    ],
-    "client": [
-      "net.dvmn2.nbtmanager.client.NbtmanagerClient"
-    ],
-    "main": [
-      "net.dvmn2.nbtmanager.Nbtmanager"
-    ]
+    "client": ["net.dvmn2.nbtmanager.client.NBTManagerClient"]
   },
   "mixins": [
-    "nbtmanager.mixins.json",
     {
       "config": "nbtmanager.client.mixins.json",
       "environment": "client"
