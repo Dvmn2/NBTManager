@@ -1,10 +1,10 @@
 # NBTManager
 
-Fabric client mod that opens an item editor on Ctrl+Space over an item in the inventory and sends the edits to the server. Type: Fabric client mod. Companion server plugin: `NBTManagerPlugin`.
+Fabric client mod that opens an item editor on Ctrl+Space over an item in the creative inventory and sends the edits to the server. Type: Fabric client mod. Companion server plugin: `NBTManagerPlugin`.
 
 ## Requirements
 - Minecraft 1.21.11, Java 21, Fabric Loader 0.18.4 or newer, Fabric API 0.141.3+1.21.11 or newer
-- Server plugin `NBTManagerPlugin` 1.0.0 (the mod does nothing on servers without it)
+- Server plugin `NBTManagerPlugin` 2.0.0 (the mod does nothing on servers without it)
 
 ## Build and run
 ```bash
@@ -19,7 +19,7 @@ src/client/java/net/dvmn2/nbtmanager/client
 ├── NBTManagerClient          entry point: registers payloads, receivers, commands
 ├── NBTManagerConfig          config/nbtmanager.json
 ├── NBTManagerController      key handling and server message reactions
-├── mixin/                    HandledScreenMixin
+├── mixin/                    HandledScreenMixin, CreativeSlotAccessor
 ├── network/                  payload records, ItemData, NBTManagerProtocol
 ├── state/                    NBTManagerState (hello, pending open request)
 ├── command/                  /nbtm tree
@@ -28,7 +28,8 @@ src/client/java/net/dvmn2/nbtmanager/client
 
 | Class | Responsibility |
 |---|---|
-| `HandledScreenMixin` | injects at the head of `HandledScreen#keyPressed` and passes the focused slot and key to the controller |
+| `HandledScreenMixin` | injects at the head of `HandledScreen#keyPressed`, unwraps creative slots and passes the focused slot and key to the controller |
+| `CreativeSlotAccessor` | reads the player slot wrapped by the private `CreativeInventoryScreen$CreativeSlot` |
 | `NBTManagerController` | decides whether a key press opens the editor; opens `EditorScreen` when the item arrives |
 | `EditorScreen` | tabs, Save/Cancel, preview, unsaved-changes guard |
 | `EditorTab` and subclasses | one editor page each: draft, paged rows, lenient `merge`, strict `validate` |
@@ -43,17 +44,17 @@ Lifecycle: the entry point registers payload types, receivers, the disconnect ho
 None.
 
 ## Protocol
-Protocol version 1; the format of each message is in the Javadoc of the payload class.
+Protocol version 2; the format of each message is in the Javadoc of the payload class.
 
 | Channel | Direction | Protocol | Class |
 |---|---|---|---|
-| `dvmn2:nbtm_hello` | S2C | 1 | `HelloPayload` |
-| `dvmn2:nbtm_open` | C2S | 1 | `OpenPayload` |
-| `dvmn2:nbtm_item` | S2C | 1 | `ItemPayload` |
-| `dvmn2:nbtm_save` | C2S | 1 | `SavePayload` |
-| `dvmn2:nbtm_result` | S2C | 1 | `ResultPayload` |
-| `dvmn2:nbtm_preview_req` | C2S | 1 | `PreviewRequestPayload` |
-| `dvmn2:nbtm_preview_res` | S2C | 1 | `PreviewResponsePayload` |
+| `dvmn2:nbtm_hello` | S2C | 2 | `HelloPayload` |
+| `dvmn2:nbtm_open` | C2S | 2 | `OpenPayload` |
+| `dvmn2:nbtm_item` | S2C | 2 | `ItemPayload` |
+| `dvmn2:nbtm_save` | C2S | 2 | `SavePayload` |
+| `dvmn2:nbtm_result` | S2C | 2 | `ResultPayload` |
+| `dvmn2:nbtm_preview_req` | C2S | 2 | `PreviewRequestPayload` |
+| `dvmn2:nbtm_preview_res` | S2C | 2 | `PreviewResponsePayload` |
 
 A message with another protocol number, or a malformed one, is drained and ignored; it never disconnects the client. Server-bound payloads only implement encoding and client-bound payloads only decoding; the unused half of each codec throws, because the game never calls it.
 
@@ -71,7 +72,9 @@ The `modifier` key of versions before 1.1.0 is ignored when reading and dropped 
 - The mixin is used because Fabric's screen keyboard event does not expose the hovered slot and its handler signature changed with `KeyInput` in 1.21.9. The injector is a few lines and calls the controller.
 - The shortcut is fixed to Ctrl+Space instead of a Controls key binding, because a vanilla key binding cannot express a modifier plus a key. Alt or Shift held together with Ctrl+Space leave the key press to the game.
 - Key repeat is not distinguished from the first press: the screen API does not expose it. Repeats are absorbed by the pending-open guard in `NBTManagerState` until the editor opens.
-- The editor opens only from the survival inventory screen and only on slots of the player's own inventory (not on crafting slots, containers or the creative screen). Slot indices equal Bukkit's inventory indices.
+- The editor opens only from the creative inventory screen and only on slots of the player's own inventory (not on crafting slots, containers, the survival inventory screen or the item lists of the creative tabs). The server additionally requires creative mode, so the screen check is only a convenience.
+- On the creative inventory tab the hovered slot is a `CreativeSlot` wrapper numbered by screen handler id (hotbar 36-44), while the hotbar row of the other tabs is numbered by inventory index. `CreativeSlotAccessor` unwraps the former, so the controller always sees the real slot and Bukkit's inventory index. The accessor field name `slot` is a Yarn name; check it after a mappings update.
+- On the creative Search tab the screen hands key presses to the search box and does not reach the injector, so the shortcut does nothing there.
 - The text preview is rendered by the server (component JSON), because the client has no MiniMessage parser. Texts are requested after a 300 ms pause and cached by kind and text.
 - The item preview covers names, lore, amount, durability, unbreakable, glint, rarity, stack size and enchantments. Attributes, tooltip flags, model data and persistent data are not previewed.
 - A tab merges leniently and a section is sent only if its tab differs from the received snapshot, so unrelated parts of the item are never rewritten.

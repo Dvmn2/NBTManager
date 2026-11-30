@@ -12,15 +12,19 @@ import net.dvmn2.nbtmanager.client.state.NBTManagerState;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
-import net.minecraft.client.gui.screen.ingame.InventoryScreen;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
-/** Client logic: decides whether a key press opens the editor and reacts to server messages. Client thread only. */
+/**
+ * Client logic: decides whether a key press opens the editor and reacts to server messages. Client thread only.
+ *
+ * <p>The editor is offered only on the creative inventory screen; the server enforces creative mode itself.
+ */
 public final class NBTManagerController {
 
     /** GLFW key code that, together with Ctrl, opens the editor for the hovered slot. */
@@ -36,13 +40,13 @@ public final class NBTManagerController {
      *
      * <p>Only Ctrl+Space opens the editor; combinations with Alt or Shift are left to the game.
      *
-     * @param slot the slot under the cursor, or null
+     * @param slot the slot under the cursor with creative wrappers already removed, or null
      * @param key  GLFW key code
      * @return true if the key press was consumed and vanilla must not handle it
      */
     public static boolean onKeyPress(HandledScreen<?> screen, @Nullable Slot slot, int key,
             boolean alt, boolean ctrl, boolean shift) {
-        if (slot == null || key != OPEN_KEY || !ctrl || alt || shift || !(screen instanceof InventoryScreen)) {
+        if (slot == null || key != OPEN_KEY || !ctrl || alt || shift || !(screen instanceof CreativeInventoryScreen)) {
             return false;
         }
         if (!NBTManagerConfig.get().enabled) {
@@ -80,7 +84,7 @@ public final class NBTManagerController {
             return;
         }
         MinecraftClient client = MinecraftClient.getInstance();
-        Screen parent = client.currentScreen instanceof InventoryScreen ? client.currentScreen : null;
+        Screen parent = client.currentScreen instanceof CreativeInventoryScreen ? client.currentScreen : null;
         client.setScreen(new EditorScreen(parent, payload, pending.stack(), hello));
     }
 

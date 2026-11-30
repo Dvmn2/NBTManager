@@ -60,7 +60,8 @@
   "nbtmanager.result.empty_item": "В этом слоте нет предмета.",
   "nbtmanager.result.invalid_data": "Сервер отклонил данные: %1$s",
   "nbtmanager.result.cancelled": "Другой плагин отменил правку.",
+  "nbtmanager.result.not_creative": "Предметы можно редактировать только в творческом режиме.",
   "nbtmanager.command.on": "NBTManager включён.",
   "nbtmanager.command.off": "NBTManager выключен.",
-  "nbtmanager.command.status": "NBTManager: %1$s. Нажмите Ctrl+Пробел над предметом в инвентаре, чтобы изменить его."
+  "nbtmanager.command.status": "NBTManager: %1$s. В творческом режиме нажмите Ctrl+Пробел над предметом в инвентаре, чтобы изменить его."
 }

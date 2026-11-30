@@ -60,7 +60,8 @@
   "nbtmanager.result.empty_item": "There is no item in that slot.",
   "nbtmanager.result.invalid_data": "The server rejected the data: %1$s",
   "nbtmanager.result.cancelled": "Another plugin cancelled the edit.",
+  "nbtmanager.result.not_creative": "Items can be edited only in creative mode.",
   "nbtmanager.command.on": "NBTManager enabled.",
   "nbtmanager.command.off": "NBTManager disabled.",
-  "nbtmanager.command.status": "NBTManager is %1$s. Press Ctrl+Space over an inventory item to edit it."
+  "nbtmanager.command.status": "NBTManager is %1$s. In creative mode, press Ctrl+Space over an item in your inventory to edit it."
 }

@@ -4,6 +4,7 @@
   "package": "net.dvmn2.nbtmanager.client.mixin",
   "compatibilityLevel": "JAVA_21",
   "client": [
+    "CreativeSlotAccessor",
     "HandledScreenMixin"
   ],
   "injectors": {

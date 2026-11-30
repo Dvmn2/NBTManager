@@ -10,7 +10,8 @@ public enum EditResult {
     INVALID_SLOT(3, "invalid_slot"),
     EMPTY_ITEM(4, "empty_item"),
     INVALID_DATA(5, "invalid_data"),
-    CANCELLED(6, "cancelled");
+    CANCELLED(6, "cancelled"),
+    NOT_CREATIVE(7, "not_creative");
 
     private final int id;
     private final String name;

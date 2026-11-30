@@ -15,6 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * Hands key presses to the controller before vanilla handles them.
  *
  * <p>Fabric's screen keyboard event does not expose the hovered slot, so one injector reads it here.
+ * On the creative inventory tab the hovered slot is unwrapped first, so the controller always sees the
+ * real player inventory slot and its inventory index.
  */
 @Mixin(HandledScreen.class)
 public abstract class HandledScreenMixin {
@@ -28,7 +30,12 @@ public abstract class HandledScreenMixin {
             at = @At("HEAD"),
             cancellable = true)
     private void nbtmanager$onKeyPressed(KeyInput input, CallbackInfoReturnable<Boolean> cir) {
-        boolean handled = NBTManagerController.onKeyPress((HandledScreen<?>) (Object) this, focusedSlot,
+        Slot slot = focusedSlot;
+        if (slot instanceof CreativeSlotAccessor wrapper) {
+            // The creative inventory tab wraps player slots and numbers them by screen handler id.
+            slot = wrapper.nbtmanager$getSlot();
+        }
+        boolean handled = NBTManagerController.onKeyPress((HandledScreen<?>) (Object) this, slot,
                 input.key(), input.hasAlt(), input.hasCtrl(), input.hasShift());
         if (handled) {
             cir.setReturnValue(true);
