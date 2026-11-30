@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "id": "nbtmanager",
+  "version": "${version}",
+  "name": "NBTManager",
+  "description": "",
+  "authors": [],
+  "contact": {},
+  "license": "All-Rights-Reserved",
+  "icon": "assets/nbtmanager/icon.png",
+  "environment": "client",
+  "entrypoints": {
+    "fabric-datagen": [
+      "net.dvmn2.nbtmanager.client.NbtmanagerDataGenerator"
+    ],
+    "client": [
+      "net.dvmn2.nbtmanager.client.NbtmanagerClient"
+    ],
+    "main": [
+      "net.dvmn2.nbtmanager.Nbtmanager"
+    ]
+  },
+  "mixins": [
+    "nbtmanager.mixins.json",
+    {
+      "config": "nbtmanager.client.mixins.json",
+      "environment": "client"
+    }
+  ],
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_version}"
+  }
+}
