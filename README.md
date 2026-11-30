@@ -1,6 +1,6 @@
 # NBTManager
 
-Fabric client mod that opens an item editor on Alt+left-click in the inventory and sends the edits to the server. Type: Fabric client mod. Companion server plugin: `NBTManagerPlugin`.
+Fabric client mod that opens an item editor on Ctrl+Space over an item in the inventory and sends the edits to the server. Type: Fabric client mod. Companion server plugin: `NBTManagerPlugin`.
 
 ## Requirements
 - Minecraft 1.21.11, Java 21, Fabric Loader 0.18.4 or newer, Fabric API 0.141.3+1.21.11 or newer
@@ -18,7 +18,7 @@ The Gradle wrapper is not committed; create it once with `gradle wrapper`. Versi
 src/client/java/net/dvmn2/nbtmanager/client
 ├── NBTManagerClient          entry point: registers payloads, receivers, commands
 ├── NBTManagerConfig          config/nbtmanager.json
-├── NBTManagerController      click handling and server message reactions
+├── NBTManagerController      key handling and server message reactions
 ├── mixin/                    HandledScreenMixin
 ├── network/                  payload records, ItemData, NBTManagerProtocol
 ├── state/                    NBTManagerState (hello, pending open request)
@@ -28,8 +28,8 @@ src/client/java/net/dvmn2/nbtmanager/client
 
 | Class | Responsibility |
 |---|---|
-| `HandledScreenMixin` | injects at the head of `HandledScreen#mouseClicked` and passes the focused slot to the controller |
-| `NBTManagerController` | decides whether a click opens the editor; opens `EditorScreen` when the item arrives |
+| `HandledScreenMixin` | injects at the head of `HandledScreen#keyPressed` and passes the focused slot and key to the controller |
+| `NBTManagerController` | decides whether a key press opens the editor; opens `EditorScreen` when the item arrives |
 | `EditorScreen` | tabs, Save/Cancel, preview, unsaved-changes guard |
 | `EditorTab` and subclasses | one editor page each: draft, paged rows, lenient `merge`, strict `validate` |
 | `ItemPreview` | builds the approximate preview stack from the client's item and the draft |
@@ -62,15 +62,15 @@ A message with another protocol number, or a malformed one, is drained and ignor
 
 ```json
 {
-  "enabled": true,
-  "modifier": "alt"
+  "enabled": true
 }
 ```
-No cache and no downloads.
+The `modifier` key of versions before 1.1.0 is ignored when reading and dropped on the next write. No cache and no downloads.
 
 ## Conventions and constraints
-- The mixin is used because Fabric's screen mouse event does not expose the hovered slot and its handler signature changed with `Click` in 1.21.9. The injector is a few lines and calls the controller.
-- The modifier key is configurable in `config/nbtmanager.json` and by `/nbtm modifier`, instead of a Controls key binding, because a binding cannot express "modifier plus mouse button" and the key binding API changed in 1.21.9.
+- The mixin is used because Fabric's screen keyboard event does not expose the hovered slot and its handler signature changed with `KeyInput` in 1.21.9. The injector is a few lines and calls the controller.
+- The shortcut is fixed to Ctrl+Space instead of a Controls key binding, because a vanilla key binding cannot express a modifier plus a key. Alt or Shift held together with Ctrl+Space leave the key press to the game.
+- Key repeat is not distinguished from the first press: the screen API does not expose it. Repeats are absorbed by the pending-open guard in `NBTManagerState` until the editor opens.
 - The editor opens only from the survival inventory screen and only on slots of the player's own inventory (not on crafting slots, containers or the creative screen). Slot indices equal Bukkit's inventory indices.
 - The text preview is rendered by the server (component JSON), because the client has no MiniMessage parser. Texts are requested after a 300 ms pause and cached by kind and text.
 - The item preview covers names, lore, amount, durability, unbreakable, glint, rarity, stack size and enchantments. Attributes, tooltip flags, model data and persistent data are not previewed.

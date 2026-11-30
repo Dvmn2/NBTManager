@@ -62,6 +62,5 @@
   "nbtmanager.result.cancelled": "Another plugin cancelled the edit.",
   "nbtmanager.command.on": "NBTManager enabled.",
   "nbtmanager.command.off": "NBTManager disabled.",
-  "nbtmanager.command.status": "NBTManager is %1$s. Modifier: %2$s.",
-  "nbtmanager.command.modifier": "Modifier set to %1$s."
+  "nbtmanager.command.status": "NBTManager is %1$s. Press Ctrl+Space over an inventory item to edit it."
 }

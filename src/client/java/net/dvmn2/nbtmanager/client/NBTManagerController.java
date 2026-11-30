@@ -18,9 +18,13 @@ import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
-/** Client logic: decides whether a click opens the editor and reacts to server messages. Client thread only. */
+/** Client logic: decides whether a key press opens the editor and reacts to server messages. Client thread only. */
 public final class NBTManagerController {
+
+    /** GLFW key code that, together with Ctrl, opens the editor for the hovered slot. */
+    private static final int OPEN_KEY = GLFW.GLFW_KEY_SPACE;
 
     private NBTManagerController() {
     }
@@ -28,17 +32,20 @@ public final class NBTManagerController {
     // ---------- Input ----------
 
     /**
-     * Called for every click in a container screen before vanilla handles it.
+     * Called for every key press in a container screen before vanilla handles it.
      *
-     * @return true if the click was consumed and vanilla must not handle it
+     * <p>Only Ctrl+Space opens the editor; combinations with Alt or Shift are left to the game.
+     *
+     * @param slot the slot under the cursor, or null
+     * @param key  GLFW key code
+     * @return true if the key press was consumed and vanilla must not handle it
      */
-    public static boolean onSlotClick(HandledScreen<?> screen, @Nullable Slot slot, int button,
+    public static boolean onKeyPress(HandledScreen<?> screen, @Nullable Slot slot, int key,
             boolean alt, boolean ctrl, boolean shift) {
-        if (slot == null || button != 0 || !(screen instanceof InventoryScreen)) {
+        if (slot == null || key != OPEN_KEY || !ctrl || alt || shift || !(screen instanceof InventoryScreen)) {
             return false;
         }
-        NBTManagerConfig config = NBTManagerConfig.get();
-        if (!config.enabled || !isModifierHeld(config.modifier, alt, ctrl, shift)) {
+        if (!NBTManagerConfig.get().enabled) {
             return false;
         }
         NBTManagerState.Hello hello = NBTManagerState.getHello();
@@ -98,13 +105,5 @@ public final class NBTManagerController {
     /** Forgets all server state; called when the connection ends. */
     public static void clear() {
         NBTManagerState.clear();
-    }
-
-    private static boolean isModifierHeld(String modifier, boolean alt, boolean ctrl, boolean shift) {
-        return switch (modifier) {
-            case "ctrl" -> ctrl && !alt && !shift;
-            case "shift" -> shift && !alt && !ctrl;
-            default -> alt && !ctrl && !shift;
-        };
     }
 }

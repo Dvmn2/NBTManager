@@ -62,6 +62,5 @@
   "nbtmanager.result.cancelled": "Другой плагин отменил правку.",
   "nbtmanager.command.on": "NBTManager включён.",
   "nbtmanager.command.off": "NBTManager выключен.",
-  "nbtmanager.command.status": "NBTManager: %1$s. Модификатор: %2$s.",
-  "nbtmanager.command.modifier": "Модификатор: %1$s."
+  "nbtmanager.command.status": "NBTManager: %1$s. Нажмите Ctrl+Пробел над предметом в инвентаре, чтобы изменить его."
 }

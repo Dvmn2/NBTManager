@@ -15,31 +15,23 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.util.List;
 
 /**
  * Player-side settings stored in {@code config/nbtmanager.json}.
  *
- * <p>Loaded lazily on first use; a missing or unreadable file yields the defaults. Values are clamped to
- * the allowed set after loading.
+ * <p>Loaded lazily on first use; a missing or unreadable file yields the defaults. Unknown fields, such as the
+ * {@code modifier} key of versions before 1.1.0, are ignored and dropped on the next save.
  */
 public final class NBTManagerConfig {
-
-    /** Modifier keys that, held while left-clicking an item, open the editor. */
-    public static final List<String> MODIFIERS = List.of("alt", "ctrl", "shift");
 
     private static final Logger LOGGER = LoggerFactory.getLogger("nbtmanager");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "nbtmanager.json";
-    private static final String DEFAULT_MODIFIER = "alt";
 
     private static NBTManagerConfig instance;
 
-    /** Master switch; when false the mod never intercepts a click. */
+    /** Master switch; when false the mod never intercepts a key press. */
     public boolean enabled = true;
-
-    /** One of {@link #MODIFIERS}. */
-    public String modifier = DEFAULT_MODIFIER;
 
     /** Returns the loaded configuration. */
     public static synchronized NBTManagerConfig get() {
@@ -78,11 +70,7 @@ public final class NBTManagerConfig {
                 LOGGER.warn("Could not read {}; using defaults", file, ex);
             }
         }
-        NBTManagerConfig config = loaded == null ? new NBTManagerConfig() : loaded;
-        if (config.modifier == null || !MODIFIERS.contains(config.modifier)) {
-            config.modifier = DEFAULT_MODIFIER;
-        }
-        return config;
+        return loaded == null ? new NBTManagerConfig() : loaded;
     }
 
     private static Path path() {
