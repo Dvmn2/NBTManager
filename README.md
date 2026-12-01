@@ -26,11 +26,14 @@ src/client/java/net/dvmn2/nbtmanager/client
 ├── NBTManagerConfig          config/nbtmanager.json
 ├── NBTManagerKeys            the "open editor" key binding
 ├── NBTManagerController      key handling and server message reactions
-├── mixin/                    HandledScreenMixin, CreativeSlotAccessor
+├── mixin/                    HandledScreenMixin, CreativeSlotAccessor, EditBoxWidgetAccessor, EditBoxAccessor,
+│                             TextFieldWidgetAccessor
+├── preset/                   PresetStore
 ├── network/                  payload records, ItemData, NBTManagerProtocol
 ├── state/                    NBTManagerState (hello, pending open request)
 ├── command/                  /nbtm tree
-└── gui/                      EditorScreen, RegistryPickerScreen, ItemPreview, RegistryIds, tab/*
+└── gui/                      EditorScreen, PickerScreen, ColorPickerScreen, PresetMenuScreen, PresetSaveScreen,
+                              MarkupFlag, SelectionAccess, ItemPreview, RegistryIds, tab/*
 ```
 
 | Class                      | Responsibility                                                                                                                  |
@@ -41,7 +44,12 @@ src/client/java/net/dvmn2/nbtmanager/client
 | `NBTManagerController`     | decides whether a key press opens the editor; opens `EditorScreen` when the item arrives                                        |
 | `EditorScreen`             | tabs, Save/Cancel, preview, unsaved-changes guard                                                                               |
 | `EditorTab` and subclasses | one editor page each: draft, paged rows, lenient `merge`, strict `validate`                                                     |
-| `RegistryPickerScreen`     | paged, searchable list of enchantments or attributes shown over the editor; returns the chosen identifier                       |
+| `PickerScreen`             | paged, searchable list of entries (enchantments, attributes, markup flags, presets) shown over the editor; optional delete       |
+| `ColorPickerScreen`        | saturation/value square, hue and alpha sliders and a hex field; returns a text or shadow color as a MiniMessage tag pair         |
+| `PresetMenuScreen`         | Save / Load choice of the preset flow; `PresetSaveScreen` asks for a name, loading uses `PickerScreen`                           |
+| `PresetStore`              | saves, lists and deletes the presets stored in the config                                                                       |
+| `SelectionAccess`          | reads and sets the cursor and selection of text widgets; the only user of the three text accessors                              |
+| `EditBoxWidgetAccessor`, `EditBoxAccessor`, `TextFieldWidgetAccessor` | expose the private cursor and selection of the multi-line box and the single-line field |
 | `ItemPreview`              | builds the approximate preview stack from the client's item and the draft                                                       |
 | `NBTManagerProtocol`       | protocol constants, safe decoding, collection limits                                                                            |
 
@@ -78,9 +86,15 @@ throws, because the game never calls it.
 
 ```json
 {
-  "enabled": true
+  "enabled": true,
+  "presets": [
+    { "name": "Rare", "text": "<gold><bold>Rare</bold></gold>" }
+  ]
 }
 ```
+
+`presets` holds the Lore tab presets: at most 64, a name of up to 32 characters (unique ignoring case) and a text of
+up to 4096 characters. On load, entries that break these rules are dropped.
 
 The `modifier` key of versions before 1.1.0 is ignored when reading and dropped on the next write. The key itself is
 stored by the game in `options.txt`, not here. No cache and no downloads.
@@ -118,8 +132,20 @@ stored by the game in `options.txt`, not here. No cache and no downloads.
 - The server joins the lore lines with `<br>`, parses them once and splits the result at the line breaks, so a tag
   opened on one line stays active on the next ones. The lore is previewed as one block (preview kind 3); the server
   answers with a JSON array holding one component per stored lore line, so the preview shows what will be stored.
-- Enchantment and attribute fields have a `...` button that opens `RegistryPickerScreen`. The editor keeps its drafts
+- Enchantment and attribute fields have a `...` button that opens `PickerScreen`. The editor keeps its drafts
   and rebuilds itself from them when the picker returns.
+- The Lore tab has Flags, Colors and Presets buttons for the field that has focus (custom name or lore). The
+  selection is captured when a button is pressed, because the pickers are separate screens and the editor rebuilds
+  its widgets when they return; the cursor is then placed after the inserted text. Without a selection only the
+  opening tag is inserted; with one, the selection is wrapped in an opening and a closing tag. `<reset>` and `<br>`
+  have no closing tag and are inserted after the selection. In the custom name, line breaks of a loaded preset
+  become spaces.
+- A color is inserted as `<#rrggbb>` ... `</#rrggbb>`. Text has no transparency in Minecraft, so alpha exists only
+  for the shadow color, inserted as `<shadow:#rrggbbaa>` ... `</shadow>`; check this form against the server's
+  Adventure version when it is updated.
+- The text accessors read `EditBox#cursor`, `EditBox#selectionEnd`, `EditBoxWidget#editBox` and
+  `TextFieldWidget#selectionEnd` (Yarn names): there is no public way to get the whole selection or to put the
+  cursor at an absolute position. Check them after a mappings update.
 - Tooltip flag names come from the server; the Tooltip tab translates them with `nbtmanager.flag.<name>` and falls back
   to the raw name for a flag without a translation.
 - A tab merges leniently and a section is sent only if its tab differs from the received snapshot, so unrelated parts of

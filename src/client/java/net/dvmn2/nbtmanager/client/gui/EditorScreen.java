@@ -43,6 +43,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * The item editor: tab buttons on the left, the active tab in the middle, an approximate item preview on the
@@ -214,8 +215,21 @@ public final class EditorScreen extends Screen {
      */
     public void openPicker(Text title, List<RegistryIds.Choice> choices, Set<Identifier> used,
             Consumer<Identifier> onPick) {
+        List<PickerScreen.Entry<Identifier>> entries = choices.stream()
+                .map(choice -> choice.toEntry(used.contains(choice.id())))
+                .toList();
+        open(parent -> new PickerScreen<>(parent, title, entries, onPick, null));
+    }
+
+    /**
+     * Shows a screen over the editor. The editor keeps its drafts and rebuilds itself from them when the
+     * screen returns to it.
+     *
+     * @param factory creates the screen; receives the editor to return to
+     */
+    public void open(Function<Screen, Screen> factory) {
         if (client != null) {
-            client.setScreen(new RegistryPickerScreen(this, title, choices, used, onPick));
+            client.setScreen(factory.apply(this));
         }
     }
 

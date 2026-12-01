@@ -7,7 +7,9 @@ import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
@@ -26,6 +28,21 @@ public final class RegistryIds {
         public boolean matches(String needle) {
             return name.getString().toLowerCase(Locale.ROOT).contains(needle)
                     || id.toString().contains(needle);
+        }
+
+        /** Returns the picker row for this entry; {@code used} marks it as already present. */
+        public PickerScreen.Entry<Identifier> toEntry(boolean used) {
+            MutableText shownName = name.copy();
+            if (used) {
+                shownName.formatted(Formatting.GREEN);
+            }
+            MutableText label = Text.empty().append(shownName)
+                    .append(Text.literal("  " + id).formatted(Formatting.GRAY));
+            if (used) {
+                label.append(Text.literal("  ")).append(Text.translatable("nbtmanager.picker.used")
+                        .formatted(Formatting.GREEN));
+            }
+            return new PickerScreen.Entry<>(id, label, name.getString() + " " + id);
         }
     }
 

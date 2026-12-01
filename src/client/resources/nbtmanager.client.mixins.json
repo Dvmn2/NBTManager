@@ -5,7 +5,10 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "CreativeSlotAccessor",
-    "HandledScreenMixin"
+    "EditBoxAccessor",
+    "EditBoxWidgetAccessor",
+    "HandledScreenMixin",
+    "TextFieldWidgetAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

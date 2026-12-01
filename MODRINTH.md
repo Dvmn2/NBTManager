@@ -8,6 +8,7 @@ Client mod that lets server administrators edit an item's name, lore, enchantmen
 - Names and lore use MiniMessage markup, with a live preview rendered by the server
 - The Lore tab holds the custom name and one multi-line box for the lore: Enter starts a new lore line, a tag such as `<red>` stays active on the following lines until it is closed, and an empty box removes the lore
 - Enchantments and attributes are picked from a searchable list with translated names
+- The Lore tab has buttons for markup: Flags inserts a tag (bold, gradient and others) at the cursor or around the selected text, Colors opens a color square and inserts a color (or shadow color) tag, Presets saves the selected text (or all of it) under a name and loads it back later
 - Tooltip options are shown with readable, translated names
 - A preview of the edited item with its tooltip
 - Save applies all changes at once and closes the editor; Cancel (or Esc, twice if there are unsaved changes) discards them
@@ -33,10 +34,12 @@ File: `config/nbtmanager.json`
 | Key | Type | Default | Range | Description |
 |---|---|---|---|---|
 | `enabled` | boolean | `true` | `true`, `false` | Master switch, also set by `/nbtm on` and `/nbtm off` |
+| `presets` | list | empty | up to 64 entries | Saved Lore text presets, each with `name` (up to 32 characters) and `text` (up to 4096); managed in the editor |
 
 ```json
 {
-  "enabled": true
+  "enabled": true,
+  "presets": []
 }
 ```
 The `modifier` key used by versions before 1.1.0 is ignored and removed the next time the file is saved.
@@ -70,6 +73,7 @@ All rights reserved.
 - В творческом режиме наведите курсор на предмет в инвентаре и нажмите Enter (клавишу можно сменить в настройках управления)
 - Вкладки: общее, описание, зачарования, атрибуты, подсказка и записи данных
 - Названия и описание — разметка MiniMessage, предпросмотр рисует сервер
+- Во вкладке «Описание» кнопки «Флаги», «Цвета» и «Пресеты» вставляют теги разметки в позицию курсора или вокруг выделенного текста и сохраняют и загружают пресеты
 - Вкладка «Описание» содержит название и одно многострочное поле для описания: каждая строка поля — одна строка описания, пустое поле убирает описание
 - Предпросмотр изменённого предмета с подсказкой
 - «Сохранить» применяет все изменения и закрывает редактор; «Отмена» или Esc (дважды при несохранённых изменениях) отбрасывает их
@@ -82,7 +86,7 @@ All rights reserved.
 Установите Fabric Loader для Minecraft 1.21.11 и поместите `NBTManager-<версия>.jar` и Fabric API в папку `mods`.
 
 ### Команды
-`/nbtm off` и `/nbtm on` выключают и включают мод, `/nbtm status` показывает состояние. Настройки лежат в `config/nbtmanager.json` (`enabled`). Редактор не открывается на вкладке «Поиск». Клавиша по умолчанию Enter; не назначайте на Пробел и Delete: их перехватывает NBTEditor.
+`/nbtm off` и `/nbtm on` выключают и включают мод, `/nbtm status` показывает состояние. Настройки лежат в `config/nbtmanager.json` (`enabled`, `presets`). Редактор не открывается на вкладке «Поиск». Клавиша по умолчанию Enter; не назначайте на Пробел и Delete: их перехватывает NBTEditor.
 
 ### Безопасность
 Мод отправляет запросы только на ваш сервер и только после нажатия сочетания клавиш, ничего не скачивает. Права и значения повторно проверяет сервер. `/nbtm off` отключает мод в любой момент.

@@ -15,6 +15,11 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 /**
  * Player-side settings stored in {@code config/nbtmanager.json}.
@@ -28,10 +33,29 @@ public final class NBTManagerConfig {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "nbtmanager.json";
 
+    /** The most presets that are kept; the rest of a longer list is dropped on load. */
+    public static final int MAX_PRESETS = 64;
+    /** The longest preset name in characters. */
+    public static final int MAX_PRESET_NAME_LENGTH = 32;
+    /** The longest preset text in characters. */
+    public static final int MAX_PRESET_TEXT_LENGTH = 4096;
+
+    /**
+     * A saved piece of markup text.
+     *
+     * @param name the unique, case-insensitive name
+     * @param text the MiniMessage text, possibly with line breaks
+     */
+    public record Preset(String name, String text) {
+    }
+
     private static NBTManagerConfig instance;
 
     /** Master switch; when false the mod never intercepts a key press. */
     public boolean enabled = true;
+
+    /** Saved text presets in the order they were created; edit only through {@code PresetStore}. */
+    public List<Preset> presets = new ArrayList<>();
 
     /** Returns the loaded configuration. */
     public static synchronized NBTManagerConfig get() {
@@ -70,7 +94,30 @@ public final class NBTManagerConfig {
                 LOGGER.warn("Could not read {}; using defaults", file, ex);
             }
         }
-        return loaded == null ? new NBTManagerConfig() : loaded;
+        if (loaded == null) {
+            return new NBTManagerConfig();
+        }
+        loaded.sanitizePresets();
+        return loaded;
+    }
+
+    /** Drops unusable presets and clamps the list to the allowed limits. */
+    private void sanitizePresets() {
+        Map<String, Preset> unique = new LinkedHashMap<>();
+        if (presets != null) {
+            for (Preset preset : presets) {
+                if (preset == null || preset.name() == null || preset.text() == null) {
+                    continue;
+                }
+                String name = preset.name().trim();
+                if (name.isEmpty() || name.length() > MAX_PRESET_NAME_LENGTH
+                        || preset.text().isEmpty() || preset.text().length() > MAX_PRESET_TEXT_LENGTH) {
+                    continue;
+                }
+                unique.putIfAbsent(name.toLowerCase(Locale.ROOT), new Preset(name, preset.text()));
+            }
+        }
+        presets = new ArrayList<>(unique.values().stream().limit(MAX_PRESETS).toList());
     }
 
     private static Path path() {

@@ -4,23 +4,23 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
-import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
-import net.minecraft.util.Identifier;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.function.Consumer;
 
 /**
- * A paged, searchable list of registry entries (enchantments or attributes) shown over the editor. Picking an
- * entry reports its identifier and returns to the editor; Esc or Cancel returns without a change. Client thread
- * only.
+ * A paged, searchable list of entries shown over another screen: enchantments, attributes, markup flags or
+ * presets. Picking an entry reports its value and returns to the parent; Esc or Cancel returns without a change.
+ * When a delete handler is given, every row has a delete button that needs two clicks. Client thread only.
+ *
+ * @param <T> the type of the value an entry stands for
  */
-public final class RegistryPickerScreen extends Screen {
+public final class PickerScreen<T> extends Screen {
 
     private static final int MARGIN = 8;
     private static final int MAX_LIST_WIDTH = 360;
@@ -35,17 +35,42 @@ public final class RegistryPickerScreen extends Screen {
     private static final int CANCEL_BUTTON_WIDTH = 80;
     private static final int PAGE_LABEL_OFFSET = 48;
     private static final int PAGE_LABEL_SHIFT = 6;
+    private static final int EMPTY_TEXT_OFFSET = 6;
     private static final int SEARCH_LENGTH = 64;
     private static final int COLOR_TEXT = 0xFFFFFFFF;
+    private static final int COLOR_INFO = 0xFFAAAAAA;
+    private static final String DELETE_MARK = "X";
+    private static final String DELETE_CONFIRM_MARK = "?";
+
+    /**
+     * One selectable entry.
+     *
+     * @param value  what the entry stands for
+     * @param label  the text of the row
+     * @param search the text the search box looks in; stored in lower case
+     * @param <V>    the type of the value
+     */
+    public record Entry<V>(V value, Text label, String search) {
+
+        public Entry {
+            search = search.toLowerCase(Locale.ROOT);
+        }
+
+        boolean matches(String needle) {
+            return search.contains(needle);
+        }
+    }
 
     private final Screen parent;
-    private final List<RegistryIds.Choice> choices;
-    private final Set<Identifier> used;
-    private final Consumer<Identifier> onPick;
+    private final List<Entry<T>> entries;
+    private final Consumer<T> onPick;
+    private final @Nullable Consumer<T> onDelete;
     private final List<ButtonWidget> rows = new ArrayList<>();
+    private @Nullable Entry<T> deleteArmed;
     private ButtonWidget previous;
     private ButtonWidget next;
     private Text pageText = Text.empty();
+    private boolean noMatches;
     private String query = "";
     private int page;
     private int rowsPerPage;
@@ -55,19 +80,19 @@ public final class RegistryPickerScreen extends Screen {
     /**
      * Creates the picker.
      *
-     * @param parent  the screen to return to
-     * @param title   the heading
-     * @param choices every selectable entry, in display order
-     * @param used    identifiers to mark as already present
-     * @param onPick  called with the chosen identifier before returning to {@code parent}
+     * @param parent   the screen to return to
+     * @param title    the heading
+     * @param entries  every selectable entry, in display order
+     * @param onPick   called with the chosen value before returning to {@code parent}
+     * @param onDelete called with the value of an entry the player deleted, or null to hide the delete buttons
      */
-    public RegistryPickerScreen(Screen parent, Text title, List<RegistryIds.Choice> choices, Set<Identifier> used,
-            Consumer<Identifier> onPick) {
+    public PickerScreen(Screen parent, Text title, List<Entry<T>> entries, Consumer<T> onPick,
+            @Nullable Consumer<T> onDelete) {
         super(title);
         this.parent = parent;
-        this.choices = choices;
-        this.used = used;
+        this.entries = new ArrayList<>(entries);
         this.onPick = onPick;
+        this.onDelete = onDelete;
     }
 
     @Override
@@ -110,6 +135,15 @@ public final class RegistryPickerScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
         context.drawTextWithShadow(textRenderer, title, listLeft, TITLE_TOP, COLOR_TEXT);
+        if (onDelete != null) {
+            Text hint = Text.translatable("nbtmanager.picker.delete_hint");
+            context.drawTextWithShadow(textRenderer, hint, listLeft + listWidth - textRenderer.getWidth(hint),
+                    TITLE_TOP, COLOR_INFO);
+        }
+        if (noMatches) {
+            context.drawTextWithShadow(textRenderer, Text.translatable("nbtmanager.picker.empty"), listLeft,
+                    LIST_TOP + EMPTY_TEXT_OFFSET, COLOR_INFO);
+        }
         context.drawTextWithShadow(textRenderer, pageText, listLeft + PAGE_LABEL_OFFSET,
                 height - FOOTER_BUTTON_OFFSET + PAGE_LABEL_SHIFT, COLOR_TEXT);
     }
@@ -129,46 +163,55 @@ public final class RegistryPickerScreen extends Screen {
         rows.clear();
 
         String needle = query.trim().toLowerCase(Locale.ROOT);
-        List<RegistryIds.Choice> matching = new ArrayList<>();
-        for (RegistryIds.Choice choice : choices) {
-            if (needle.isEmpty() || choice.matches(needle)) {
-                matching.add(choice);
+        List<Entry<T>> matching = new ArrayList<>();
+        for (Entry<T> entry : entries) {
+            if (needle.isEmpty() || entry.matches(needle)) {
+                matching.add(entry);
             }
         }
         int pages = Math.max(1, (matching.size() + rowsPerPage - 1) / rowsPerPage);
         page = Math.max(0, Math.min(page, pages - 1));
         int from = page * rowsPerPage;
         int to = Math.min(matching.size(), from + rowsPerPage);
+        int rowWidth = onDelete == null ? listWidth : listWidth - SMALL_BUTTON - ROW_GAP;
         for (int i = from; i < to; i++) {
-            RegistryIds.Choice choice = matching.get(i);
+            Entry<T> entry = matching.get(i);
             int rowTop = LIST_TOP + (i - from) * (CONTROL_HEIGHT + ROW_GAP);
-            ButtonWidget row = ButtonWidget.builder(label(choice), pressed -> pick(choice.id()))
-                    .dimensions(listLeft, rowTop, listWidth, CONTROL_HEIGHT)
-                    .build();
-            rows.add(addDrawableChild(row));
+            rows.add(addDrawableChild(ButtonWidget.builder(entry.label(), pressed -> pick(entry.value()))
+                    .dimensions(listLeft, rowTop, rowWidth, CONTROL_HEIGHT)
+                    .build()));
+            if (onDelete != null) {
+                String mark = entry.equals(deleteArmed) ? DELETE_CONFIRM_MARK : DELETE_MARK;
+                rows.add(addDrawableChild(ButtonWidget.builder(Text.literal(mark).formatted(Formatting.RED),
+                                pressed -> delete(entry))
+                        .dimensions(listLeft + rowWidth + ROW_GAP, rowTop, SMALL_BUTTON, CONTROL_HEIGHT)
+                        .build()));
+            }
         }
+        noMatches = matching.isEmpty();
         previous.active = page > 0;
         next.active = page < pages - 1;
         pageText = Text.translatable("nbtmanager.page", page + 1, pages);
     }
 
-    private Text label(RegistryIds.Choice choice) {
-        boolean isUsed = used.contains(choice.id());
-        MutableText name = choice.name().copy();
-        if (isUsed) {
-            name.formatted(Formatting.GREEN);
-        }
-        MutableText label = Text.empty().append(name)
-                .append(Text.literal("  " + choice.id()).formatted(Formatting.GRAY));
-        if (isUsed) {
-            label.append(Text.literal("  ")).append(Text.translatable("nbtmanager.picker.used")
-                    .formatted(Formatting.GREEN));
-        }
-        return label;
+    private void pick(T value) {
+        onPick.accept(value);
+        close();
     }
 
-    private void pick(Identifier id) {
-        onPick.accept(id);
-        close();
+    /** The first click arms the entry, the second one deletes it. */
+    private void delete(Entry<T> entry) {
+        if (onDelete == null) {
+            return;
+        }
+        if (!entry.equals(deleteArmed)) {
+            deleteArmed = entry;
+            refreshList();
+            return;
+        }
+        onDelete.accept(entry.value());
+        entries.remove(entry);
+        deleteArmed = null;
+        refreshList();
     }
 }
