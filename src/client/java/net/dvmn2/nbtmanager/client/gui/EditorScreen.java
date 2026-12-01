@@ -301,7 +301,7 @@ public final class EditorScreen extends Screen {
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
         context.drawTextWithShadow(textRenderer,
-                Text.translatable("nbtmanager.screen.header", baseStack.getName(), source.slot()),
+                Text.translatable("nbtmanager.screen.header", baseStack.getName()),
                 MARGIN, HEADER_TEXT_Y, COLOR_TEXT);
         if (currentTab != null) {
             currentTab.renderLabels(context);

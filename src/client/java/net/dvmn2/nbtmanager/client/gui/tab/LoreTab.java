@@ -6,6 +6,7 @@ import net.dvmn2.nbtmanager.client.gui.MarkupFlag;
 import net.dvmn2.nbtmanager.client.gui.PickerScreen;
 import net.dvmn2.nbtmanager.client.gui.PresetMenuScreen;
 import net.dvmn2.nbtmanager.client.gui.SelectionAccess;
+import net.dvmn2.nbtmanager.client.gui.SymbolsScreen;
 import net.dvmn2.nbtmanager.client.network.ItemData;
 import net.dvmn2.nbtmanager.client.network.ItemPayload;
 import net.dvmn2.nbtmanager.client.network.Tab;
@@ -26,9 +27,9 @@ import java.util.List;
  * <p>An empty box means "no lore", so a lore of exactly one blank line cannot be typed; an item that already
  * has such a lore keeps it as long as the box is not changed.
  *
- * <p>Three buttons insert markup into the field that was edited last: flags and colors go to the cursor or around
- * the selection, presets save or replace the selection. The pickers are separate screens, so the selection is
- * captured when a button is pressed and the cursor is restored when the tab is rebuilt.
+ * <p>Four buttons insert markup into the field that was edited last: flags and colors go to the cursor or around
+ * the selection, a symbol replaces the selection, presets save or replace the selection. The pickers are separate
+ * screens, so the selection is captured when a button is pressed and the cursor is restored when the tab is rebuilt.
  */
 public final class LoreTab extends EditorTab {
 
@@ -36,7 +37,7 @@ public final class LoreTab extends EditorTab {
     private static final String ERROR_LINE_LENGTH = "nbtmanager.error.lore_line_length";
     private static final String LINE_SEPARATOR = "\n";
     private static final int MIN_BOX_HEIGHT = 36;
-    private static final int BUTTON_COUNT = 3;
+    private static final int BUTTON_COUNT = 4;
 
     /** The text field the markup buttons act on. */
     private enum Target { NAME, LORE }
@@ -124,11 +125,13 @@ public final class LoreTab extends EditorTab {
     private void buildButtonRow(int rowTop) {
         int buttonWidth = (contentWidth() - (BUTTON_COUNT - 1) * GAP) / BUTTON_COUNT;
         int lastWidth = contentWidth() - (BUTTON_COUNT - 1) * (buttonWidth + GAP);
-        button(left(), rowTop, buttonWidth, Text.translatable("nbtmanager.lore.flags"), this::openFlags);
-        button(left() + buttonWidth + GAP, rowTop, buttonWidth, Text.translatable("nbtmanager.lore.colors"),
-                this::openColors);
-        button(left() + 2 * (buttonWidth + GAP), rowTop, lastWidth, Text.translatable("nbtmanager.lore.presets"),
-                this::openPresets);
+        String[] keys = {"flags", "colors", "symbols", "presets"};
+        Runnable[] actions = {this::openFlags, this::openColors, this::openSymbols, this::openPresets};
+        for (int i = 0; i < BUTTON_COUNT; i++) {
+            int width = i == BUTTON_COUNT - 1 ? lastWidth : buttonWidth;
+            button(left() + i * (buttonWidth + GAP), rowTop, width,
+                    Text.translatable("nbtmanager.lore." + keys[i]), actions[i]);
+        }
     }
 
     private void buildLoreBox(int rowTop, int boxHeight) {
@@ -157,6 +160,11 @@ public final class LoreTab extends EditorTab {
     private void openColors() {
         captureSelection();
         screen.open(parent -> new ColorPickerScreen(parent, color -> wrap(color.openTag(), color.closeTag())));
+    }
+
+    private void openSymbols() {
+        captureSelection();
+        screen.open(parent -> new SymbolsScreen(parent, symbol -> replaceRange(selectionStart, selectionEnd, symbol)));
     }
 
     private void openPresets() {

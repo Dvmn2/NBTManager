@@ -1,5 +1,7 @@
 package net.dvmn2.nbtmanager.client.gui;
 
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
@@ -14,9 +16,9 @@ import java.util.function.DoubleConsumer;
 import java.util.function.DoubleFunction;
 
 /**
- * A color picker shown over the editor: a saturation/value square, a hue slider, a hex field and, for the shadow
- * color, an alpha slider. OK reports the chosen color as a MiniMessage tag pair and returns to the editor; Esc or
- * Cancel returns without a change. Client thread only.
+ * A color picker shown over the editor: a saturation/value square, a hue slider drawn over the hue map, a hex
+ * field and, for the shadow color, an alpha slider. OK reports the chosen color as a MiniMessage tag pair and
+ * returns to the editor; Esc or Cancel returns without a change. Client thread only.
  */
 public final class ColorPickerScreen extends Screen {
 
@@ -54,7 +56,8 @@ public final class ColorPickerScreen extends Screen {
     private static final int SQUARE_SIZE = 120;
     private static final int CONTROL_HEIGHT = 20;
     private static final int ROW_GAP = 4;
-    private static final int SWATCH_HEIGHT = 22;
+    private static final int SWATCH_SIZE = 22;
+    private static final int SWATCH_TEXT_GAP = 4;
     private static final int HEX_LENGTH = 6;
     private static final int ALPHA_MAX = 255;
     private static final int HUE_DEGREES = 360;
@@ -65,6 +68,10 @@ public final class ColorPickerScreen extends Screen {
     private static final int COLOR_SWATCH_BACKGROUND = 0xFF202020;
     private static final int COLOR_OPAQUE = 0xFF000000;
     private static final int RGB_MASK = 0xFFFFFF;
+    private static final int COLOR_HANDLE = 0xFFFFFFFF;
+    private static final int COLOR_HANDLE_BORDER = 0xFF000000;
+    private static final int HUE_HANDLE_HALF_WIDTH = 2;
+    private static final int HUE_TRACK_INSET = 4;
 
     private final Screen parent;
     private final Consumer<Result> onPick;
@@ -76,12 +83,11 @@ public final class ColorPickerScreen extends Screen {
     private boolean shadow;
     private boolean syncing;
     private ColorSquareWidget square;
-    private ValueSlider hueSlider;
+    private HueSlider hueSlider;
     private ValueSlider alphaSlider;
     private TextFieldWidget hexField;
     private int swatchLeft;
     private int swatchTop;
-    private int swatchWidth;
 
     /**
      * Creates the picker.
@@ -113,7 +119,7 @@ public final class ColorPickerScreen extends Screen {
             alphaSlider.active = shadow;
         }).dimensions(columnLeft, bodyTop, columnWidth, CONTROL_HEIGHT).build());
 
-        hueSlider = addDrawableChild(new ValueSlider(columnLeft, bodyTop + step, columnWidth, CONTROL_HEIGHT, hue,
+        hueSlider = addDrawableChild(new HueSlider(columnLeft, bodyTop + step, columnWidth, CONTROL_HEIGHT, hue,
                 fraction -> Text.translatable("nbtmanager.color.hue", Math.round(fraction * HUE_DEGREES)),
                 this::onHueChanged));
         alphaSlider = addDrawableChild(new ValueSlider(columnLeft, bodyTop + 2 * step, columnWidth, CONTROL_HEIGHT,
@@ -132,7 +138,6 @@ public final class ColorPickerScreen extends Screen {
 
         swatchLeft = columnLeft;
         swatchTop = bodyTop + 4 * step;
-        swatchWidth = columnWidth;
 
         int footerTop = bodyTop + SQUARE_SIZE + MARGIN;
         int buttonWidth = (PANEL_WIDTH - ROW_GAP) / 2;
@@ -155,11 +160,12 @@ public final class ColorPickerScreen extends Screen {
         context.drawTextWithShadow(textRenderer, title, panelLeft, panelTop, COLOR_TEXT);
 
         int shown = shadow ? (alpha << 24) | rgb : COLOR_OPAQUE | rgb;
-        context.fill(swatchLeft, swatchTop, swatchLeft + swatchWidth, swatchTop + SWATCH_HEIGHT,
+        context.fill(swatchLeft, swatchTop, swatchLeft + SWATCH_SIZE, swatchTop + SWATCH_SIZE,
                 COLOR_SWATCH_BACKGROUND);
-        context.fill(swatchLeft, swatchTop, swatchLeft + swatchWidth, swatchTop + SWATCH_HEIGHT, shown);
-        context.drawTextWithShadow(textRenderer, Text.literal(new Result(rgb, alpha, shadow).openTag()), swatchLeft,
-                swatchTop + SWATCH_HEIGHT + ROW_GAP, COLOR_INFO);
+        context.fill(swatchLeft, swatchTop, swatchLeft + SWATCH_SIZE, swatchTop + SWATCH_SIZE, shown);
+        context.drawTextWithShadow(textRenderer, Text.literal(new Result(rgb, alpha, shadow).openTag()),
+                swatchLeft + SWATCH_SIZE + SWATCH_TEXT_GAP, swatchTop + (SWATCH_SIZE - textRenderer.fontHeight) / 2,
+                COLOR_INFO);
     }
 
     @Override
@@ -226,7 +232,7 @@ public final class ColorPickerScreen extends Screen {
     }
 
     /** A horizontal slider over 0 to 1 whose label is computed from the value. */
-    private static final class ValueSlider extends SliderWidget {
+    private static class ValueSlider extends SliderWidget {
 
         private final DoubleFunction<Text> labeler;
         private final DoubleConsumer onValue;
@@ -253,6 +259,40 @@ public final class ColorPickerScreen extends Screen {
         @Override
         protected void applyValue() {
             onValue.accept(value);
+        }
+    }
+
+    /**
+     * A hue slider whose track is the hue map itself (full saturation and value), so the handle shows which color
+     * every hue is. The handle is positioned like the vanilla slider handle, so clicks land where it is drawn.
+     */
+    private static final class HueSlider extends ValueSlider {
+
+        private final int[] columns;
+
+        HueSlider(int x, int y, int width, int height, double initial, DoubleFunction<Text> labeler,
+                DoubleConsumer onValue) {
+            super(x, y, width, height, initial, labeler, onValue);
+            columns = new int[width];
+            for (int column = 0; column < width; column++) {
+                columns[column] = COLOR_OPAQUE | Hsv.toRgb(column / (float) (width - 1), 1f, 1f);
+            }
+        }
+
+        @Override
+        public void renderWidget(DrawContext context, int mouseX, int mouseY, float delta) {
+            for (int column = 0; column < width; column++) {
+                context.fill(getX() + column, getY(), getX() + column + 1, getY() + height, columns[column]);
+            }
+            int handleX = getX() + HUE_TRACK_INSET + (int) Math.round(value * (width - 2 * HUE_TRACK_INSET));
+            context.fill(handleX - HUE_HANDLE_HALF_WIDTH - 1, getY() - 1, handleX + HUE_HANDLE_HALF_WIDTH + 1,
+                    getY() + height + 1, COLOR_HANDLE_BORDER);
+            context.fill(handleX - HUE_HANDLE_HALF_WIDTH, getY(), handleX + HUE_HANDLE_HALF_WIDTH, getY() + height,
+                    COLOR_HANDLE);
+            TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
+            Text label = getMessage();
+            context.drawTextWithShadow(renderer, label, getX() + (width - renderer.getWidth(label)) / 2,
+                    getY() + (height - renderer.fontHeight) / 2, COLOR_TEXT);
         }
     }
 }

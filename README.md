@@ -32,7 +32,7 @@ src/client/java/net/dvmn2/nbtmanager/client
 ├── network/                  payload records, ItemData, NBTManagerProtocol
 ├── state/                    NBTManagerState (hello, pending open request)
 ├── command/                  /nbtm tree
-└── gui/                      EditorScreen, PickerScreen, ColorPickerScreen, PresetMenuScreen, PresetSaveScreen,
+└── gui/                      EditorScreen, PickerScreen, ColorPickerScreen, SymbolsScreen, PresetMenuScreen, PresetSaveScreen,
                               MarkupFlag, SelectionAccess, ItemPreview, RegistryIds, tab/*
 ```
 
@@ -45,7 +45,8 @@ src/client/java/net/dvmn2/nbtmanager/client
 | `EditorScreen`             | tabs, Save/Cancel, preview, unsaved-changes guard                                                                               |
 | `EditorTab` and subclasses | one editor page each: draft, paged rows, lenient `merge`, strict `validate`                                                     |
 | `PickerScreen`             | paged, searchable list of entries (enchantments, attributes, markup flags, presets) shown over the editor; optional delete       |
-| `ColorPickerScreen`        | saturation/value square, hue and alpha sliders and a hex field; returns a text or shadow color as a MiniMessage tag pair         |
+| `ColorPickerScreen`        | saturation/value square, hue slider drawn over the hue map, alpha slider and a hex field; returns a text or shadow color as a MiniMessage tag pair |
+| `SymbolsScreen`            | paged grid of Unicode symbols by block or by name search, with Copy and Insert; `SymbolCatalog` builds the data on a worker thread |
 | `PresetMenuScreen`         | Save / Load choice of the preset flow; `PresetSaveScreen` asks for a name, loading uses `PickerScreen`                           |
 | `PresetStore`              | saves, lists and deletes the presets stored in the config                                                                       |
 | `SelectionAccess`          | reads and sets the cursor and selection of text widgets; the only user of the three text accessors                              |
@@ -134,12 +135,18 @@ stored by the game in `options.txt`, not here. No cache and no downloads.
   answers with a JSON array holding one component per stored lore line, so the preview shows what will be stored.
 - Enchantment and attribute fields have a `...` button that opens `PickerScreen`. The editor keeps its drafts
   and rebuilds itself from them when the picker returns.
-- The Lore tab has Flags, Colors and Presets buttons for the field that has focus (custom name or lore). The
+- The Lore tab has Flags, Colors, Symbols and Presets buttons for the field that has focus (custom name or lore). The
   selection is captured when a button is pressed, because the pickers are separate screens and the editor rebuilds
   its widgets when they return; the cursor is then placed after the inserted text. Without a selection only the
   opening tag is inserted; with one, the selection is wrapped in an opening and a closing tag. `<reset>` and `<br>`
   have no closing tag and are inserted after the selection. In the custom name, line breaks of a loaded preset
   become spaces.
+- `SymbolsScreen` lists the code points of the running JVM's Unicode data, without controls, format characters,
+  separators, surrogates, private use and unassigned ones, grouped by Unicode block. `SymbolCatalog` builds the
+  blocks and the lower-case names once on a worker thread and shares the immutable result; names of ideographs and
+  Hangul syllables are not indexed because they are generated from the code. The font may have no glyph for a code
+  point, which is then drawn as a box; this is not detected. Insert replaces the captured selection like a preset
+  does, and `<` and `\` are inserted as `\<` and `\\` because the server parses the text as MiniMessage.
 - A color is inserted as `<#rrggbb>` ... `</#rrggbb>`. Text has no transparency in Minecraft, so alpha exists only
   for the shadow color, inserted as `<shadow:#rrggbbaa>` ... `</shadow>`; check this form against the server's
   Adventure version when it is updated.
