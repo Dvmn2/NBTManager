@@ -17,7 +17,7 @@ import java.util.function.IntFunction;
 public final class NBTManagerProtocol {
 
     /** Protocol version; the first field of every message. */
-    public static final int PROTOCOL = 2;
+    public static final int PROTOCOL = 3;
 
     /** Largest encoded text, bytes. */
     public static final int MAX_TEXT_BYTES = 4096;

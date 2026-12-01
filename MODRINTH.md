@@ -4,8 +4,9 @@ Client mod that lets server administrators edit an item's name, lore, enchantmen
 
 ## Features
 - In creative mode, hover an item in your inventory and press Enter (rebindable in Controls) to open the editor
-- Tabs for general properties, lore, enchantments, attributes, tooltip visibility and data entries
+- Tabs for general properties, name and lore, enchantments, attributes, tooltip visibility and data entries
 - Names and lore use MiniMessage markup, with a live preview rendered by the server
+- The Lore tab holds the custom name and one multi-line box for the lore: every line of the box is one lore line, and an empty box removes the lore
 - A preview of the edited item with its tooltip
 - Save applies all changes at once and closes the editor; Cancel (or Esc, twice if there are unsaved changes) discards them
 
@@ -67,6 +68,7 @@ All rights reserved.
 - В творческом режиме наведите курсор на предмет в инвентаре и нажмите Enter (клавишу можно сменить в настройках управления)
 - Вкладки: общее, описание, зачарования, атрибуты, подсказка и записи данных
 - Названия и описание — разметка MiniMessage, предпросмотр рисует сервер
+- Вкладка «Описание» содержит название и одно многострочное поле для описания: каждая строка поля — одна строка описания, пустое поле убирает описание
 - Предпросмотр изменённого предмета с подсказкой
 - «Сохранить» применяет все изменения и закрывает редактор; «Отмена» или Esc (дважды при несохранённых изменениях) отбрасывает их
 

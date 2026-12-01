@@ -46,17 +46,17 @@ Lifecycle: the entry point registers payload types, receivers, the disconnect ho
 None.
 
 ## Protocol
-Protocol version 2; the format of each message is in the Javadoc of the payload class.
+Protocol version 3; the format of each message is in the Javadoc of the payload class.
 
 | Channel | Direction | Protocol | Class |
 |---|---|---|---|
-| `dvmn2:nbtm_hello` | S2C | 2 | `HelloPayload` |
-| `dvmn2:nbtm_open` | C2S | 2 | `OpenPayload` |
-| `dvmn2:nbtm_item` | S2C | 2 | `ItemPayload` |
-| `dvmn2:nbtm_save` | C2S | 2 | `SavePayload` |
-| `dvmn2:nbtm_result` | S2C | 2 | `ResultPayload` |
-| `dvmn2:nbtm_preview_req` | C2S | 2 | `PreviewRequestPayload` |
-| `dvmn2:nbtm_preview_res` | S2C | 2 | `PreviewResponsePayload` |
+| `dvmn2:nbtm_hello` | S2C | 3 | `HelloPayload` |
+| `dvmn2:nbtm_open` | C2S | 3 | `OpenPayload` |
+| `dvmn2:nbtm_item` | S2C | 3 | `ItemPayload` |
+| `dvmn2:nbtm_save` | C2S | 3 | `SavePayload` |
+| `dvmn2:nbtm_result` | S2C | 3 | `ResultPayload` |
+| `dvmn2:nbtm_preview_req` | C2S | 3 | `PreviewRequestPayload` |
+| `dvmn2:nbtm_preview_res` | S2C | 3 | `PreviewResponsePayload` |
 
 A message with another protocol number, or a malformed one, is drained and ignored; it never disconnects the client. Server-bound payloads only implement encoding and client-bound payloads only decoding; the unused half of each codec throws, because the game never calls it.
 
@@ -80,6 +80,7 @@ The `modifier` key of versions before 1.1.0 is ignored when reading and dropped 
 - On the creative Search tab the screen hands key presses to the search box and does not reach the injector, so the key does nothing there.
 - The text preview is rendered by the server (component JSON), because the client has no MiniMessage parser. Texts are requested after a 300 ms pause and cached by kind and text.
 - The item preview covers names, lore, amount, durability, unbreakable, glint, rarity, stack size and enchantments. Attributes, tooltip flags, model data and persistent data are not previewed.
+- The Lore tab holds the custom name and the lore. The lore is one multi-line box (one line per lore line); an empty box means no lore, so a lore of a single blank line cannot be typed but is kept while the box is untouched. The custom name belongs to the Lore section of the wire format.
 - A tab merges leniently and a section is sent only if its tab differs from the received snapshot, so unrelated parts of the item are never rewritten.
 - The save message is checked against 30000 bytes before sending, because an oversized custom payload would be rejected by the game.
 - Persistent data edits send changed entries plus explicitly removed keys, never "everything".

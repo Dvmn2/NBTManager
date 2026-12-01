@@ -14,7 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
-/** Names, amount, durability, glint, rarity, item model and custom model data. */
+/** Item name, amount, durability, glint, rarity, item model and custom model data. */
 public final class GeneralTab extends EditorTab {
 
     private static final List<String> RARITIES = List.of("", "common", "uncommon", "rare", "epic");
@@ -27,7 +27,6 @@ public final class GeneralTab extends EditorTab {
     private static final Pattern DIGITS = Pattern.compile("\\d{0,9}");
 
     private final ItemData.General original;
-    private String customName;
     private String itemName;
     private String amount;
     private String maxStack;
@@ -44,7 +43,6 @@ public final class GeneralTab extends EditorTab {
     public GeneralTab(EditorScreen screen, ItemPayload source, NBTManagerState.Hello hello) {
         super(screen, source, hello);
         original = source.data().general();
-        customName = original.customName() == null ? "" : original.customName();
         itemName = original.itemName() == null ? "" : original.itemName();
         amount = String.valueOf(original.amount());
         maxStack = original.maxStackSize() == null ? "" : String.valueOf(original.maxStackSize());
@@ -69,8 +67,6 @@ public final class GeneralTab extends EditorTab {
     protected List<Row> rows() {
         int textLength = hello.maxTextLength();
         List<Row> rows = new ArrayList<>();
-        rows.add(textRow(Text.translatable("nbtmanager.general.custom_name"), customName, textLength, null, 0,
-                value -> customName = value, true));
         rows.add(textRow(Text.translatable("nbtmanager.general.item_name"), itemName, textLength, null, 0,
                 value -> itemName = value, true));
         rows.add(textRow(Text.translatable("nbtmanager.general.amount"), amount, NUMBER_FIELD_LENGTH,
@@ -106,7 +102,6 @@ public final class GeneralTab extends EditorTab {
         ItemData.General general = base.general();
         boolean durable = general.damageable();
         ItemData.General merged = new ItemData.General(
-                blankToNull(customName),
                 blankToNull(itemName),
                 parseInt(amount, general.amount()),
                 parseOptionalInt(maxStack, general.maxStackSize()),

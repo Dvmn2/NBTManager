@@ -73,11 +73,12 @@ public final class ItemPreview {
     private static void apply(ItemStack stack, ItemData draft, MinecraftClient client,
             BiFunction<Integer, String, Text> text) {
         ItemData.General general = draft.general();
+        String customName = draft.lore().customName();
         setOrRestore(stack, DataComponentTypes.CUSTOM_NAME,
-                general.customName() == null ? null : text.apply(KIND_CUSTOM_NAME, general.customName()));
+                customName == null ? null : text.apply(KIND_CUSTOM_NAME, customName));
         setOrRestore(stack, DataComponentTypes.ITEM_NAME,
                 general.itemName() == null ? null : text.apply(KIND_ITEM_NAME, general.itemName()));
-        setOrRestore(stack, DataComponentTypes.LORE, lore(draft.lore(), text));
+        setOrRestore(stack, DataComponentTypes.LORE, lore(draft.lore().lines(), text));
         setOrRestore(stack, DataComponentTypes.MAX_STACK_SIZE, general.maxStackSize());
         setOrRestore(stack, DataComponentTypes.MAX_DAMAGE, general.maxDamage());
         setOrRestore(stack, DataComponentTypes.UNBREAKABLE, general.unbreakable() ? Unit.INSTANCE : null);

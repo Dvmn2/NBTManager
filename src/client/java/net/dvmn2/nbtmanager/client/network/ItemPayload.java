@@ -16,12 +16,12 @@ import java.util.List;
  * VarInt    tabMask            (tabs this player may edit)
  * String    itemType           (namespace:path, max 256 bytes)
  * VarInt    flagCount; String[] allFlags    (every ItemFlag name the server knows)
- * General:    Boolean hasCustomName, [String]; Boolean hasItemName, [String]; VarInt amount;
+ * General:    Boolean hasItemName, [String]; VarInt amount;
  *             Boolean hasMaxStackSize, [VarInt]; Boolean damageable,
  *             [VarInt damage, Boolean hasMaxDamage, [VarInt]]; Boolean unbreakable; VarInt glint;
  *             String rarity; String itemModel; Boolean hasModelData,
  *             [VarInt n, Float[n]; VarInt n, Boolean[n]; VarInt n, String[n]]
- * Lore:       VarInt n, String[n]
+ * Lore:       Boolean hasCustomName, [String]; VarInt n, String[n] lines
  * Enchants:   VarInt n, { String key, VarInt level }[n]; Boolean storedSupported,
  *             [VarInt n, { String key, VarInt level }[n]]
  * Attributes: VarInt n, { String attribute, String id, Double amount, VarInt operation, String slot }[n]

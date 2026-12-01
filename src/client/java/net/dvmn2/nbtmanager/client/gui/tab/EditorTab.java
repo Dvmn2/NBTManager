@@ -7,6 +7,7 @@ import net.dvmn2.nbtmanager.client.network.Tab;
 import net.dvmn2.nbtmanager.client.state.NBTManagerState;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
@@ -39,6 +40,8 @@ public abstract class EditorTab {
     /** Error key for a duplicate entry. */
     protected static final String ERROR_DUPLICATE = "nbtmanager.error.duplicate";
 
+    /** Height of one row reserved for a caption above a control, pixels. */
+    protected static final int CAPTION_HEIGHT = 14;
     /** Height of one input control, pixels. */
     protected static final int CONTROL_HEIGHT = 18;
     /** Width of a square button, pixels. */
@@ -47,10 +50,11 @@ public abstract class EditorTab {
     protected static final int GAP = 2;
     /** Width reserved for the label of a labelled row, pixels. */
     protected static final int LABEL_WIDTH = 112;
+    /** Gap between rows, pixels. */
+    protected static final int ROW_GAP = 3;
     /** Default text field limit for identifiers and short values. */
     protected static final int ID_LENGTH = 256;
 
-    private static final int ROW_GAP = 3;
     private static final int PAGER_HEIGHT = 22;
     private static final int PAGER_LABEL_OFFSET = 48;
     private static final int LABEL_TEXT_OFFSET = 5;
@@ -188,6 +192,10 @@ public abstract class EditorTab {
         return width;
     }
 
+    protected final int contentHeight() {
+        return height;
+    }
+
     /** Adds a label whose text is vertically centred on a control row starting at {@code rowTop}. */
     protected final void label(int labelLeft, int rowTop, Text text) {
         labels.add(new Label(labelLeft, rowTop + LABEL_TEXT_OFFSET, text));
@@ -202,6 +210,20 @@ public abstract class EditorTab {
         field.setChangedListener(onChange);
         screen.addContent(field);
         return field;
+    }
+
+    /**
+     * Adds a multi-line text box. Lines are separated by {@code '\n'}; the box wraps and scrolls on its own.
+     */
+    protected final EditBoxWidget editBox(int boxLeft, int rowTop, int boxWidth, int boxHeight, String value,
+            int maxLength, Consumer<String> onChange) {
+        EditBoxWidget box = EditBoxWidget.builder().build(screen.font(), boxWidth, boxHeight, Text.empty());
+        box.setPosition(boxLeft, rowTop);
+        box.setMaxLength(Math.max(maxLength, value.length()));
+        box.setText(value);
+        box.setChangeListener(onChange);
+        screen.addContent(box);
+        return box;
     }
 
     protected final ButtonWidget button(int buttonLeft, int rowTop, int buttonWidth, Text text, Runnable action) {

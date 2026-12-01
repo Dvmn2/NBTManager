@@ -13,7 +13,7 @@ import java.util.Set;
  * {@link ItemPayload} and {@link SavePayload}.
  *
  * @param general    general properties
- * @param lore       lore lines in MiniMessage
+ * @param lore       custom name and lore lines
  * @param enchants   enchantments
  * @param attributes explicit attribute modifiers
  * @param tooltip    tooltip visibility
@@ -21,7 +21,7 @@ import java.util.Set;
  */
 public record ItemData(
         General general,
-        List<String> lore,
+        Lore lore,
         Enchants enchants,
         List<AttributeEntry> attributes,
         Tooltip tooltip,
@@ -30,7 +30,6 @@ public record ItemData(
     /**
      * General item properties.
      *
-     * @param customName   custom name in MiniMessage, or null when absent
      * @param itemName     item name in MiniMessage, or null when absent
      * @param amount       stack size
      * @param maxStackSize explicit maximum stack size, or null for the item default
@@ -44,7 +43,6 @@ public record ItemData(
      * @param modelData    custom model data values, or null when absent
      */
     public record General(
-            @Nullable String customName,
             @Nullable String itemName,
             int amount,
             @Nullable Integer maxStackSize,
@@ -56,6 +54,15 @@ public record ItemData(
             String rarity,
             String itemModel,
             @Nullable ModelData modelData) {
+    }
+
+    /**
+     * Content of the Lore tab.
+     *
+     * @param customName custom name in MiniMessage, or null when absent
+     * @param lines      lore lines in MiniMessage
+     */
+    public record Lore(@Nullable String customName, List<String> lines) {
     }
 
     /** Custom model data values. */
@@ -99,8 +106,8 @@ public record ItemData(
     /** Returns an item with every section empty; used as the placeholder of ignored messages. */
     public static ItemData empty() {
         return new ItemData(
-                new General(null, null, 1, null, false, 0, null, false, 0, "", "", null),
-                List.of(),
+                new General(null, 1, null, false, 0, null, false, 0, "", "", null),
+                new Lore(null, List.of()),
                 new Enchants(List.of(), false, List.of()),
                 List.of(),
                 new Tooltip(false, List.of()),
@@ -111,7 +118,7 @@ public record ItemData(
         return new ItemData(value, lore, enchants, attributes, tooltip, data);
     }
 
-    public ItemData withLore(List<String> value) {
+    public ItemData withLore(Lore value) {
         return new ItemData(general, value, enchants, attributes, tooltip, data);
     }
 
@@ -136,7 +143,7 @@ public record ItemData(
     /** Reads all six sections of an item snapshot. */
     public static ItemData read(PacketByteBuf buf) {
         General general = readGeneral(buf);
-        List<String> lore = readStrings(buf, NBTManagerProtocol.MAX_LORE_LINES, NBTManagerProtocol.MAX_TEXT_BYTES);
+        Lore lore = readLore(buf);
         Enchants enchants = readEnchants(buf);
         List<AttributeEntry> attributes = readAttributes(buf);
         Tooltip tooltip = new Tooltip(buf.readBoolean(),
@@ -156,7 +163,6 @@ public record ItemData(
     }
 
     private static General readGeneral(PacketByteBuf buf) {
-        String customName = buf.readBoolean() ? buf.readString(NBTManagerProtocol.MAX_TEXT_BYTES) : null;
         String itemName = buf.readBoolean() ? buf.readString(NBTManagerProtocol.MAX_TEXT_BYTES) : null;
         int amount = buf.readVarInt();
         Integer maxStackSize = buf.readBoolean() ? buf.readVarInt() : null;
@@ -172,8 +178,14 @@ public record ItemData(
         String rarity = buf.readString(NBTManagerProtocol.MAX_ID_BYTES);
         String itemModel = buf.readString(NBTManagerProtocol.MAX_ID_BYTES);
         ModelData modelData = buf.readBoolean() ? readModelData(buf) : null;
-        return new General(customName, itemName, amount, maxStackSize, damageable, damage, maxDamage,
+        return new General(itemName, amount, maxStackSize, damageable, damage, maxDamage,
                 unbreakable, glint, rarity, itemModel, modelData);
+    }
+
+    private static Lore readLore(PacketByteBuf buf) {
+        String customName = buf.readBoolean() ? buf.readString(NBTManagerProtocol.MAX_TEXT_BYTES) : null;
+        return new Lore(customName,
+                readStrings(buf, NBTManagerProtocol.MAX_LORE_LINES, NBTManagerProtocol.MAX_TEXT_BYTES));
     }
 
     private static ModelData readModelData(PacketByteBuf buf) {
@@ -247,7 +259,7 @@ public record ItemData(
             writeGeneral(buf);
         }
         if (Tab.LORE.isIn(mask)) {
-            writeStrings(buf, lore, NBTManagerProtocol.MAX_LORE_LINES);
+            writeLore(buf);
         }
         if (Tab.ENCHANTMENTS.isIn(mask)) {
             writeEnchants(buf);
@@ -265,7 +277,6 @@ public record ItemData(
     }
 
     private void writeGeneral(PacketByteBuf buf) {
-        writeOptionalString(buf, general.customName());
         writeOptionalString(buf, general.itemName());
         buf.writeVarInt(general.amount());
         buf.writeBoolean(general.maxStackSize() != null);
@@ -285,6 +296,11 @@ public record ItemData(
         buf.writeString(general.rarity());
         buf.writeString(general.itemModel());
         writeModelData(buf, general.modelData());
+    }
+
+    private void writeLore(PacketByteBuf buf) {
+        writeOptionalString(buf, lore.customName());
+        writeStrings(buf, lore.lines(), NBTManagerProtocol.MAX_LORE_LINES);
     }
 
     private static void writeModelData(PacketByteBuf buf, @Nullable ModelData model) {

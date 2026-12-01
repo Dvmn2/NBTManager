@@ -3,8 +3,21 @@ package net.dvmn2.nbtmanager.client.gui;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
 import com.mojang.serialization.JsonOps;
-import net.dvmn2.nbtmanager.client.gui.tab.*;
-import net.dvmn2.nbtmanager.client.network.*;
+import net.dvmn2.nbtmanager.client.gui.tab.AttributesTab;
+import net.dvmn2.nbtmanager.client.gui.tab.DataTab;
+import net.dvmn2.nbtmanager.client.gui.tab.EditorTab;
+import net.dvmn2.nbtmanager.client.gui.tab.EnchantmentsTab;
+import net.dvmn2.nbtmanager.client.gui.tab.GeneralTab;
+import net.dvmn2.nbtmanager.client.gui.tab.LoreTab;
+import net.dvmn2.nbtmanager.client.gui.tab.TooltipTab;
+import net.dvmn2.nbtmanager.client.network.EditResult;
+import net.dvmn2.nbtmanager.client.network.ItemData;
+import net.dvmn2.nbtmanager.client.network.ItemPayload;
+import net.dvmn2.nbtmanager.client.network.NBTManagerProtocol;
+import net.dvmn2.nbtmanager.client.network.PreviewRequestPayload;
+import net.dvmn2.nbtmanager.client.network.PreviewResponsePayload;
+import net.dvmn2.nbtmanager.client.network.SavePayload;
+import net.dvmn2.nbtmanager.client.network.Tab;
 import net.dvmn2.nbtmanager.client.state.NBTManagerState;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.font.TextRenderer;
@@ -21,7 +34,13 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 /**
  * The item editor: tab buttons on the left, the active tab in the middle, an approximate item preview on the
@@ -399,9 +418,9 @@ public final class EditorScreen extends Screen {
         ItemData draft = collect();
         List<PreviewRequestPayload.Entry> entries = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        addMissing(entries, seen, ItemPreview.KIND_CUSTOM_NAME, draft.general().customName());
+        addMissing(entries, seen, ItemPreview.KIND_CUSTOM_NAME, draft.lore().customName());
         addMissing(entries, seen, ItemPreview.KIND_ITEM_NAME, draft.general().itemName());
-        for (String line : draft.lore()) {
+        for (String line : draft.lore().lines()) {
             addMissing(entries, seen, ItemPreview.KIND_LORE, line);
         }
         if (entries.isEmpty()) {
