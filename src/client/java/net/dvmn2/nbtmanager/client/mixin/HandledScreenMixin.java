@@ -35,8 +35,7 @@ public abstract class HandledScreenMixin {
             // The creative inventory tab wraps player slots and numbers them by screen handler id.
             slot = wrapper.nbtmanager$getSlot();
         }
-        boolean handled = NBTManagerController.onKeyPress((HandledScreen<?>) (Object) this, slot,
-                input.key(), input.hasAlt(), input.hasCtrl(), input.hasShift());
+        boolean handled = NBTManagerController.onKeyPress((HandledScreen<?>) (Object) this, slot, input);
         if (handled) {
             cir.setReturnValue(true);
         }

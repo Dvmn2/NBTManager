@@ -63,5 +63,7 @@
   "nbtmanager.result.not_creative": "Предметы можно редактировать только в творческом режиме.",
   "nbtmanager.command.on": "NBTManager включён.",
   "nbtmanager.command.off": "NBTManager выключен.",
-  "nbtmanager.command.status": "NBTManager: %1$s. В творческом режиме нажмите Ctrl+Пробел над предметом в инвентаре, чтобы изменить его."
+  "nbtmanager.command.status": "NBTManager: %1$s. В творческом режиме нажмите %2$s над предметом в инвентаре, чтобы изменить его.",
+  "nbtmanager.key.open": "Открыть редактор предмета под курсором",
+  "key.category.nbtmanager.main": "NBTManager"
 }

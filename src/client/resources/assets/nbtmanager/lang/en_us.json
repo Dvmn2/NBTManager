@@ -63,5 +63,7 @@
   "nbtmanager.result.not_creative": "Items can be edited only in creative mode.",
   "nbtmanager.command.on": "NBTManager enabled.",
   "nbtmanager.command.off": "NBTManager disabled.",
-  "nbtmanager.command.status": "NBTManager is %1$s. In creative mode, press Ctrl+Space over an item in your inventory to edit it."
+  "nbtmanager.command.status": "NBTManager is %1$s. In creative mode, press %2$s over an item in your inventory to edit it.",
+  "nbtmanager.key.open": "Open editor for item under cursor",
+  "key.category.nbtmanager.main": "NBTManager"
 }

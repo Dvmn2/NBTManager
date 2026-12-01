@@ -14,11 +14,11 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.screen.ingame.CreativeInventoryScreen;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
 import net.minecraft.screen.slot.Slot;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
 
 /**
  * Client logic: decides whether a key press opens the editor and reacts to server messages. Client thread only.
@@ -26,9 +26,6 @@ import org.lwjgl.glfw.GLFW;
  * <p>The editor is offered only on the creative inventory screen; the server enforces creative mode itself.
  */
 public final class NBTManagerController {
-
-    /** GLFW key code that, together with Ctrl, opens the editor for the hovered slot. */
-    private static final int OPEN_KEY = GLFW.GLFW_KEY_SPACE;
 
     private NBTManagerController() {
     }
@@ -38,15 +35,14 @@ public final class NBTManagerController {
     /**
      * Called for every key press in a container screen before vanilla handles it.
      *
-     * <p>Only Ctrl+Space opens the editor; combinations with Alt or Shift are left to the game.
+     * <p>Only the key bound in {@link NBTManagerKeys} opens the editor.
      *
-     * @param slot the slot under the cursor with creative wrappers already removed, or null
-     * @param key  GLFW key code
+     * @param slot  the slot under the cursor with creative wrappers already removed, or null
+     * @param input the key press
      * @return true if the key press was consumed and vanilla must not handle it
      */
-    public static boolean onKeyPress(HandledScreen<?> screen, @Nullable Slot slot, int key,
-            boolean alt, boolean ctrl, boolean shift) {
-        if (slot == null || key != OPEN_KEY || !ctrl || alt || shift || !(screen instanceof CreativeInventoryScreen)) {
+    public static boolean onKeyPress(HandledScreen<?> screen, @Nullable Slot slot, KeyInput input) {
+        if (slot == null || !(screen instanceof CreativeInventoryScreen) || !NBTManagerKeys.isOpenKey(input)) {
             return false;
         }
         if (!NBTManagerConfig.get().enabled) {

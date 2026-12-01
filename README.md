@@ -1,6 +1,6 @@
 # NBTManager
 
-Fabric client mod that opens an item editor on Ctrl+Space over an item in the creative inventory and sends the edits to the server. Type: Fabric client mod. Companion server plugin: `NBTManagerPlugin`.
+Fabric client mod that opens an item editor on a key press (Enter by default) over an item in the creative inventory and sends the edits to the server. Type: Fabric client mod. Companion server plugin: `NBTManagerPlugin`.
 
 ## Requirements
 - Minecraft 1.21.11, Java 21, Fabric Loader 0.18.4 or newer, Fabric API 0.141.3+1.21.11 or newer
@@ -18,6 +18,7 @@ The Gradle wrapper is not committed; create it once with `gradle wrapper`. Versi
 src/client/java/net/dvmn2/nbtmanager/client
 ├── NBTManagerClient          entry point: registers payloads, receivers, commands
 ├── NBTManagerConfig          config/nbtmanager.json
+├── NBTManagerKeys            the "open editor" key binding
 ├── NBTManagerController      key handling and server message reactions
 ├── mixin/                    HandledScreenMixin, CreativeSlotAccessor
 ├── network/                  payload records, ItemData, NBTManagerProtocol
@@ -30,6 +31,7 @@ src/client/java/net/dvmn2/nbtmanager/client
 |---|---|
 | `HandledScreenMixin` | injects at the head of `HandledScreen#keyPressed`, unwraps creative slots and passes the focused slot and key to the controller |
 | `CreativeSlotAccessor` | reads the player slot wrapped by the private `CreativeInventoryScreen$CreativeSlot` |
+| `NBTManagerKeys` | registers the Controls key binding (default Enter) and matches key presses against it |
 | `NBTManagerController` | decides whether a key press opens the editor; opens `EditorScreen` when the item arrives |
 | `EditorScreen` | tabs, Save/Cancel, preview, unsaved-changes guard |
 | `EditorTab` and subclasses | one editor page each: draft, paged rows, lenient `merge`, strict `validate` |
@@ -66,15 +68,16 @@ A message with another protocol number, or a malformed one, is drained and ignor
   "enabled": true
 }
 ```
-The `modifier` key of versions before 1.1.0 is ignored when reading and dropped on the next write. No cache and no downloads.
+The `modifier` key of versions before 1.1.0 is ignored when reading and dropped on the next write. The key itself is stored by the game in `options.txt`, not here. No cache and no downloads.
 
 ## Conventions and constraints
 - The mixin is used because Fabric's screen keyboard event does not expose the hovered slot and its handler signature changed with `KeyInput` in 1.21.9. The injector is a few lines and calls the controller.
-- The shortcut is fixed to Ctrl+Space instead of a Controls key binding, because a vanilla key binding cannot express a modifier plus a key. Alt or Shift held together with Ctrl+Space leave the key press to the game.
+- The shortcut is a rebindable Controls key binding, default Enter, matched like every vanilla key binding: held modifiers are ignored. It is not Space because NBTEditor consumes Space with any modifier (Space, Shift+Space, Ctrl+Space) at the head of `CreativeInventoryScreen#keyPressed`, before the injector here runs, so no Space combination can coexist with it. NBTEditor's own keys are Space and Delete. The binding category key `key.category.nbtmanager.main` follows the vanilla pattern instead of the `nbtmanager.<name>` rule because the Controls screen requires it.
+- `KeyBinding.Category` and `KeyBinding#matchesKey(KeyInput)` are Yarn names of 1.21.9+; check them after a mappings update.
 - Key repeat is not distinguished from the first press: the screen API does not expose it. Repeats are absorbed by the pending-open guard in `NBTManagerState` until the editor opens.
 - The editor opens only from the creative inventory screen and only on slots of the player's own inventory (not on crafting slots, containers, the survival inventory screen or the item lists of the creative tabs). The server additionally requires creative mode, so the screen check is only a convenience.
 - On the creative inventory tab the hovered slot is a `CreativeSlot` wrapper numbered by screen handler id (hotbar 36-44), while the hotbar row of the other tabs is numbered by inventory index. `CreativeSlotAccessor` unwraps the former, so the controller always sees the real slot and Bukkit's inventory index. The accessor field name `slot` is a Yarn name; check it after a mappings update.
-- On the creative Search tab the screen hands key presses to the search box and does not reach the injector, so the shortcut does nothing there.
+- On the creative Search tab the screen hands key presses to the search box and does not reach the injector, so the key does nothing there.
 - The text preview is rendered by the server (component JSON), because the client has no MiniMessage parser. Texts are requested after a 300 ms pause and cached by kind and text.
 - The item preview covers names, lore, amount, durability, unbreakable, glint, rarity, stack size and enchantments. Attributes, tooltip flags, model data and persistent data are not previewed.
 - A tab merges leniently and a section is sent only if its tab differs from the received snapshot, so unrelated parts of the item are never rewritten.

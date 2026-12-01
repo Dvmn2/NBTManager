@@ -3,6 +3,7 @@ package net.dvmn2.nbtmanager.client.command;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import net.dvmn2.nbtmanager.client.NBTManagerConfig;
+import net.dvmn2.nbtmanager.client.NBTManagerKeys;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.text.Text;
@@ -42,7 +43,7 @@ public final class NBTManagerCommands {
     private static int status(FabricClientCommandSource source) {
         NBTManagerConfig config = NBTManagerConfig.get();
         Text state = Text.translatable(config.enabled ? "nbtmanager.toggle.on" : "nbtmanager.toggle.off");
-        source.sendFeedback(Text.translatable("nbtmanager.command.status", state));
+        source.sendFeedback(Text.translatable("nbtmanager.command.status", state, NBTManagerKeys.openKeyName()));
         return Command.SINGLE_SUCCESS;
     }
 }

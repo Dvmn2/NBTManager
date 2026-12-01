@@ -14,11 +14,13 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 
-/** Client entry point: registers payloads, receivers, the disconnect hook and commands. */
+/** Client entry point: registers key bindings, payloads, receivers, the disconnect hook and commands. */
 public final class NBTManagerClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        NBTManagerKeys.register();
+
         PayloadTypeRegistry.playC2S().register(OpenPayload.ID, OpenPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(SavePayload.ID, SavePayload.CODEC);
         PayloadTypeRegistry.playC2S().register(PreviewRequestPayload.ID, PreviewRequestPayload.CODEC);
