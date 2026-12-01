@@ -35,6 +35,7 @@ public final class AttributesTab extends EditorTab {
     private static final int LINE_COUNT = 2;
     private static final int ADD_BUTTON_WIDTH = 140;
     private static final double MAX_AMOUNT = 1_000_000.0;
+    private static final String PICKER_LABEL = "...";
     private static final String DEFAULT_ATTRIBUTE = "minecraft:attack_damage";
     private static final String ID_PREFIX = "nbtmanager:modifier_";
 
@@ -133,8 +134,7 @@ public final class AttributesTab extends EditorTab {
                 screen.onChanged(false);
             });
             int next = left() + attributeWidth + GAP;
-            button(next, rowTop, SMALL_BUTTON, Text.literal(">"),
-                    () -> attribute.setText(RegistryIds.next(RegistryIds.attributes(), draft.attribute)));
+            button(next, rowTop, SMALL_BUTTON, Text.literal(PICKER_LABEL), () -> pick(draft));
             button(next + SMALL_BUTTON + GAP, rowTop, SMALL_BUTTON, Text.literal("X"), () -> {
                 drafts.remove(draft);
                 rebuild();
@@ -159,6 +159,22 @@ public final class AttributesTab extends EditorTab {
                 screen.onChanged(false);
             });
         });
+    }
+
+    /** Opens the attribute picker for {@code draft}; attributes of the other modifiers are marked as used. */
+    private void pick(Draft draft) {
+        Set<Identifier> used = new HashSet<>();
+        for (Draft other : drafts) {
+            Identifier id = RegistryIds.parse(other.attribute);
+            if (other != draft && id != null) {
+                used.add(id);
+            }
+        }
+        screen.openPicker(Text.translatable("nbtmanager.picker.attribute"), RegistryIds.attributeChoices(), used,
+                id -> {
+                    draft.attribute = id.toString();
+                    screen.onChanged(false);
+                });
     }
 
     private void cycleButton(int buttonLeft, int rowTop, int buttonWidth, IntSupplier current,

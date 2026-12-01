@@ -17,10 +17,12 @@ import java.util.function.IntFunction;
 public final class NBTManagerProtocol {
 
     /** Protocol version; the first field of every message. */
-    public static final int PROTOCOL = 3;
+    public static final int PROTOCOL = 4;
 
     /** Largest encoded text, bytes. */
     public static final int MAX_TEXT_BYTES = 4096;
+    /** Largest preview text, UTF-16 units; a whole lore block. */
+    public static final int MAX_PREVIEW_TEXT_CHARS = 6000;
     /** Largest encoded identifier, bytes. */
     public static final int MAX_ID_BYTES = 256;
     /** Largest encoded persistent data value, bytes. */

@@ -26,6 +26,7 @@ public final class EnchantmentsTab extends EditorTab {
     private static final int LEVEL_FIELD_LENGTH = 3;
     private static final int ROW_BUTTONS = 2;
     private static final int ADD_BUTTON_WIDTH = 140;
+    private static final String PICKER_LABEL = "...";
     private static final String DEFAULT_ENCHANTMENT = "minecraft:sharpness";
     private static final String DEFAULT_LEVEL = "1";
     private static final Pattern DIGITS = Pattern.compile("\\d{0,3}");
@@ -117,8 +118,7 @@ public final class EnchantmentsTab extends EditorTab {
                 screen.onChanged(false);
             });
             int next = left() + keyWidth + GAP;
-            button(next, rowTop, SMALL_BUTTON, Text.literal(">"),
-                    () -> key.setText(RegistryIds.next(RegistryIds.enchantments(), draft.key)));
+            button(next, rowTop, SMALL_BUTTON, Text.literal(PICKER_LABEL), () -> pick(list, draft));
             TextFieldWidget level = textField(next + SMALL_BUTTON + GAP, rowTop, LEVEL_FIELD_WIDTH, draft.level,
                     LEVEL_FIELD_LENGTH, value -> {
                         draft.level = value;
@@ -132,6 +132,22 @@ public final class EnchantmentsTab extends EditorTab {
                         screen.onChanged(false);
                     });
         });
+    }
+
+    /** Opens the enchantment picker for {@code draft}; the other rows of {@code list} are marked as used. */
+    private void pick(List<Draft> list, Draft draft) {
+        Set<Identifier> used = new HashSet<>();
+        for (Draft other : list) {
+            Identifier id = RegistryIds.parse(other.key);
+            if (other != draft && id != null) {
+                used.add(id);
+            }
+        }
+        screen.openPicker(Text.translatable("nbtmanager.picker.enchantment"), RegistryIds.enchantmentChoices(), used,
+                id -> {
+                    draft.key = id.toString();
+                    screen.onChanged(false);
+                });
     }
 
     private static void markKey(TextFieldWidget field, String key) {

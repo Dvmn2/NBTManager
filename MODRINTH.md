@@ -6,7 +6,9 @@ Client mod that lets server administrators edit an item's name, lore, enchantmen
 - In creative mode, hover an item in your inventory and press Enter (rebindable in Controls) to open the editor
 - Tabs for general properties, name and lore, enchantments, attributes, tooltip visibility and data entries
 - Names and lore use MiniMessage markup, with a live preview rendered by the server
-- The Lore tab holds the custom name and one multi-line box for the lore: every line of the box is one lore line, and an empty box removes the lore
+- The Lore tab holds the custom name and one multi-line box for the lore: Enter starts a new lore line, a tag such as `<red>` stays active on the following lines until it is closed, and an empty box removes the lore
+- Enchantments and attributes are picked from a searchable list with translated names
+- Tooltip options are shown with readable, translated names
 - A preview of the edited item with its tooltip
 - Save applies all changes at once and closes the editor; Cancel (or Esc, twice if there are unsaved changes) discards them
 

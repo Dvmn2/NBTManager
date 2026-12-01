@@ -30,7 +30,7 @@ src/client/java/net/dvmn2/nbtmanager/client
 ├── network/                  payload records, ItemData, NBTManagerProtocol
 ├── state/                    NBTManagerState (hello, pending open request)
 ├── command/                  /nbtm tree
-└── gui/                      EditorScreen, ItemPreview, RegistryIds, tab/*
+└── gui/                      EditorScreen, RegistryPickerScreen, ItemPreview, RegistryIds, tab/*
 ```
 
 | Class                      | Responsibility                                                                                                                  |
@@ -41,6 +41,7 @@ src/client/java/net/dvmn2/nbtmanager/client
 | `NBTManagerController`     | decides whether a key press opens the editor; opens `EditorScreen` when the item arrives                                        |
 | `EditorScreen`             | tabs, Save/Cancel, preview, unsaved-changes guard                                                                               |
 | `EditorTab` and subclasses | one editor page each: draft, paged rows, lenient `merge`, strict `validate`                                                     |
+| `RegistryPickerScreen`     | paged, searchable list of enchantments or attributes shown over the editor; returns the chosen identifier                       |
 | `ItemPreview`              | builds the approximate preview stack from the client's item and the draft                                                       |
 | `NBTManagerProtocol`       | protocol constants, safe decoding, collection limits                                                                            |
 
@@ -55,17 +56,17 @@ None.
 
 ## Protocol
 
-Protocol version 3; the format of each message is in the Javadoc of the payload class.
+Protocol version 4; the format of each message is in the Javadoc of the payload class.
 
 | Channel                  | Direction | Protocol | Class                    |
 |--------------------------|-----------|----------|--------------------------|
-| `dvmn2:nbtm_hello`       | S2C       | 3        | `HelloPayload`           |
-| `dvmn2:nbtm_open`        | C2S       | 3        | `OpenPayload`            |
-| `dvmn2:nbtm_item`        | S2C       | 3        | `ItemPayload`            |
-| `dvmn2:nbtm_save`        | C2S       | 3        | `SavePayload`            |
-| `dvmn2:nbtm_result`      | S2C       | 3        | `ResultPayload`          |
-| `dvmn2:nbtm_preview_req` | C2S       | 3        | `PreviewRequestPayload`  |
-| `dvmn2:nbtm_preview_res` | S2C       | 3        | `PreviewResponsePayload` |
+| `dvmn2:nbtm_hello`       | S2C       | 4        | `HelloPayload`           |
+| `dvmn2:nbtm_open`        | C2S       | 4        | `OpenPayload`            |
+| `dvmn2:nbtm_item`        | S2C       | 4        | `ItemPayload`            |
+| `dvmn2:nbtm_save`        | C2S       | 4        | `SavePayload`            |
+| `dvmn2:nbtm_result`      | S2C       | 4        | `ResultPayload`          |
+| `dvmn2:nbtm_preview_req` | C2S       | 4        | `PreviewRequestPayload`  |
+| `dvmn2:nbtm_preview_res` | S2C       | 4        | `PreviewResponsePayload` |
 
 A message with another protocol number, or a malformed one, is drained and ignored; it never disconnects the client.
 Server-bound payloads only implement encoding and client-bound payloads only decoding; the unused half of each codec
@@ -111,9 +112,16 @@ stored by the game in `options.txt`, not here. No cache and no downloads.
   requested after a 300 ms pause and cached by kind and text.
 - The item preview covers names, lore, amount, durability, unbreakable, glint, rarity, stack size and enchantments.
   Attributes, tooltip flags, model data and persistent data are not previewed.
-- The Lore tab holds the custom name and the lore. The lore is one multi-line box (one line per lore line); an empty box
-  means no lore, so a lore of a single blank line cannot be typed but is kept while the box is untouched. The custom
-  name belongs to the Lore section of the wire format.
+- The Lore tab holds the custom name and the lore. The lore is one multi-line box; an empty box means no lore, so a
+  lore of a single blank line cannot be typed but is kept while the box is untouched. The custom name belongs to the
+  Lore section of the wire format.
+- The server joins the lore lines with `<br>`, parses them once and splits the result at the line breaks, so a tag
+  opened on one line stays active on the next ones. The lore is previewed as one block (preview kind 3); the server
+  answers with a JSON array holding one component per stored lore line, so the preview shows what will be stored.
+- Enchantment and attribute fields have a `...` button that opens `RegistryPickerScreen`. The editor keeps its drafts
+  and rebuilds itself from them when the picker returns.
+- Tooltip flag names come from the server; the Tooltip tab translates them with `nbtmanager.flag.<name>` and falls back
+  to the raw name for a flag without a translation.
 - A tab merges leniently and a section is sent only if its tab differs from the received snapshot, so unrelated parts of
   the item are never rewritten.
 - The save message is checked against 30000 bytes before sending, because an oversized custom payload would be rejected

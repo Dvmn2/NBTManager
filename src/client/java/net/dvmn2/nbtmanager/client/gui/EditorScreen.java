@@ -30,6 +30,7 @@ import net.minecraft.registry.RegistryOps;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import net.minecraft.text.TextCodecs;
+import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,6 +42,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * The item editor: tab buttons on the left, the active tab in the middle, an approximate item preview on the
@@ -70,6 +72,7 @@ public final class EditorScreen extends Screen {
     private static final int MIN_WIDTH_FOR_PREVIEW = 560;
     private static final int PREVIEW_DEBOUNCE_TICKS = 6;
     private static final int PREVIEW_CACHE_LIMIT = 512;
+    private static final String LINE_FEED = "\n";
     private static final int MAX_PREVIEW_TEXTS = NBTManagerProtocol.MAX_PREVIEW_ENTRIES;
     private static final int SAVE_TIMEOUT_TICKS = 100;
     private static final int COLOR_TEXT = 0xFFFFFFFF;
@@ -83,7 +86,7 @@ public final class EditorScreen extends Screen {
     private final List<EditorTab> tabs = new ArrayList<>();
     private final List<ClickableWidget> contentWidgets = new ArrayList<>();
     private final Map<EditorTab, ButtonWidget> tabButtons = new LinkedHashMap<>();
-    private final Map<String, Text> previewCache = new HashMap<>();
+    private final Map<String, List<Text>> previewCache = new HashMap<>();
     private final @Nullable EditorTab firstTab;
     private @Nullable EditorTab currentTab;
     private ButtonWidget saveButton;
@@ -202,6 +205,21 @@ public final class EditorScreen extends Screen {
     }
 
     /**
+     * Opens the registry picker over the editor; the editor is shown again when the player picks or cancels.
+     *
+     * @param title   the picker's heading
+     * @param choices every selectable entry
+     * @param used    identifiers to mark as already present
+     * @param onPick  called with the chosen identifier before the editor is shown again
+     */
+    public void openPicker(Text title, List<RegistryIds.Choice> choices, Set<Identifier> used,
+            Consumer<Identifier> onPick) {
+        if (client != null) {
+            client.setScreen(new RegistryPickerScreen(this, title, choices, used, onPick));
+        }
+    }
+
+    /**
      * Applies rendered preview texts.
      */
     public void onPreviewResponse(PreviewResponsePayload payload) {
@@ -214,8 +232,8 @@ public final class EditorScreen extends Screen {
         }
         for (int i = 0; i < pendingEntries.size(); i++) {
             PreviewRequestPayload.Entry entry = pendingEntries.get(i);
-            Text rendered = parseJson(payload.json().get(i));
-            if (rendered != null) {
+            List<Text> rendered = parseJson(payload.json().get(i), entry.kind() == ItemPreview.KIND_LORE_BLOCK);
+            if (!rendered.isEmpty()) {
                 previewCache.put(cacheKey(entry.kind(), entry.text()), rendered);
             }
         }
@@ -386,7 +404,7 @@ public final class EditorScreen extends Screen {
         if (client == null) {
             return;
         }
-        previewStack = ItemPreview.build(baseStack, collect(), client, this::resolveText);
+        previewStack = ItemPreview.build(baseStack, collect(), client, this::resolveText, this::resolveLore);
         List<OrderedText> lines = new ArrayList<>();
         try {
             for (Text line : getTooltipFromItem(client, previewStack)) {
@@ -403,8 +421,20 @@ public final class EditorScreen extends Screen {
     }
 
     private Text resolveText(int kind, String text) {
-        Text rendered = previewCache.get(cacheKey(kind, text));
-        return rendered != null ? rendered : Text.literal(text);
+        List<Text> rendered = previewCache.get(cacheKey(kind, text));
+        return rendered != null ? rendered.get(0) : Text.literal(text);
+    }
+
+    private List<Text> resolveLore(List<String> lines) {
+        List<Text> rendered = previewCache.get(cacheKey(ItemPreview.KIND_LORE_BLOCK, String.join(LINE_FEED, lines)));
+        if (rendered != null) {
+            return rendered;
+        }
+        List<Text> raw = new ArrayList<>(lines.size());
+        for (String line : lines) {
+            raw.add(Text.literal(line));
+        }
+        return raw;
     }
 
     private static String cacheKey(int kind, String text) {
@@ -420,8 +450,8 @@ public final class EditorScreen extends Screen {
         Set<String> seen = new HashSet<>();
         addMissing(entries, seen, ItemPreview.KIND_CUSTOM_NAME, draft.lore().customName());
         addMissing(entries, seen, ItemPreview.KIND_ITEM_NAME, draft.general().itemName());
-        for (String line : draft.lore().lines()) {
-            addMissing(entries, seen, ItemPreview.KIND_LORE, line);
+        if (!draft.lore().lines().isEmpty()) {
+            addMissing(entries, seen, ItemPreview.KIND_LORE_BLOCK, String.join(LINE_FEED, draft.lore().lines()));
         }
         if (entries.isEmpty()) {
             return;
@@ -434,7 +464,8 @@ public final class EditorScreen extends Screen {
 
     private void addMissing(List<PreviewRequestPayload.Entry> entries, Set<String> seen, int kind,
                             @Nullable String text) {
-        if (text == null || text.isEmpty() || entries.size() >= MAX_PREVIEW_TEXTS) {
+        if (text == null || text.isEmpty() || text.length() > NBTManagerProtocol.MAX_PREVIEW_TEXT_CHARS
+                || entries.size() >= MAX_PREVIEW_TEXTS) {
             return;
         }
         String key = cacheKey(kind, text);
@@ -443,16 +474,34 @@ public final class EditorScreen extends Screen {
         }
     }
 
-    private @Nullable Text parseJson(String json) {
+    /**
+     * Parses the server's component JSON. A lore block is a JSON array with one component per lore line; any other
+     * text is a single component. Returns an empty list when anything cannot be parsed, so that the caller falls
+     * back to the raw text.
+     */
+    private List<Text> parseJson(String json, boolean loreBlock) {
         if (json.isEmpty() || client == null || client.world == null) {
-            return null;
+            return List.of();
         }
         try {
             RegistryOps<JsonElement> ops = RegistryOps.of(JsonOps.INSTANCE, client.world.getRegistryManager());
-            return TextCodecs.CODEC.parse(ops, JsonParser.parseString(json)).result().orElse(null);
+            JsonElement root = JsonParser.parseString(json);
+            if (!loreBlock || !root.isJsonArray()) {
+                Text single = TextCodecs.CODEC.parse(ops, root).result().orElse(null);
+                return single == null ? List.of() : List.of(single);
+            }
+            List<Text> lines = new ArrayList<>();
+            for (JsonElement element : root.getAsJsonArray()) {
+                Text line = TextCodecs.CODEC.parse(ops, element).result().orElse(null);
+                if (line == null) {
+                    return List.of();
+                }
+                lines.add(line);
+            }
+            return lines;
         } catch (RuntimeException ex) {
             // A component the client cannot parse (for example an unknown event) falls back to the raw text.
-            return null;
+            return List.of();
         }
     }
 

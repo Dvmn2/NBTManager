@@ -13,7 +13,8 @@ import java.util.List;
  * VarInt  protocol
  * VarInt  requestId
  * VarInt  count
- * String[count] componentJson    (max 65536 bytes each; empty when the text was rejected)
+ * String[count] componentJson    (max 65536 bytes each; empty when the text was rejected;
+ *                                 a JSON array with one component per lore line for kind 3)
  * </pre>
  */
 public record PreviewResponsePayload(int protocol, int requestId, List<String> json) implements CustomPayload {

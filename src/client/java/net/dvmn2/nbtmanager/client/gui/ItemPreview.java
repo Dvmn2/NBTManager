@@ -19,10 +19,10 @@ import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BiFunction;
+import java.util.function.Function;
 
 /**
  * Builds the approximate item the editor shows: a copy of the client's item with the draft applied.
@@ -36,8 +36,8 @@ public final class ItemPreview {
     public static final int KIND_CUSTOM_NAME = 0;
     /** Text kind of an item name in preview requests. */
     public static final int KIND_ITEM_NAME = 1;
-    /** Text kind of a lore line in preview requests. */
-    public static final int KIND_LORE = 2;
+    /** Text kind of a whole lore (lines separated by a line feed) in preview requests. */
+    public static final int KIND_LORE_BLOCK = 3;
 
     private static final Logger LOGGER = LoggerFactory.getLogger("nbtmanager");
     private static final int MIN_AMOUNT = 1;
@@ -52,13 +52,14 @@ public final class ItemPreview {
     /**
      * Returns a copy of {@code base} with the draft applied; on any failure returns an unmodified copy.
      *
-     * @param text resolves (kind, MiniMessage text) to the text the server rendered, or a placeholder
+     * @param text     resolves (kind, MiniMessage text) to the text the server rendered, or a placeholder
+     * @param loreText resolves the editor lore lines to the rendered lore lines, or placeholders
      */
     public static ItemStack build(ItemStack base, ItemData draft, MinecraftClient client,
-            BiFunction<Integer, String, Text> text) {
+            BiFunction<Integer, String, Text> text, Function<List<String>, List<Text>> loreText) {
         ItemStack stack = base.copy();
         try {
-            apply(stack, draft, client, text);
+            apply(stack, draft, client, text, loreText);
         } catch (RuntimeException ex) {
             // The preview is cosmetic: never let a component mismatch break the editor.
             if (!failureLogged) {
@@ -71,14 +72,14 @@ public final class ItemPreview {
     }
 
     private static void apply(ItemStack stack, ItemData draft, MinecraftClient client,
-            BiFunction<Integer, String, Text> text) {
+            BiFunction<Integer, String, Text> text, Function<List<String>, List<Text>> loreText) {
         ItemData.General general = draft.general();
         String customName = draft.lore().customName();
         setOrRestore(stack, DataComponentTypes.CUSTOM_NAME,
                 customName == null ? null : text.apply(KIND_CUSTOM_NAME, customName));
         setOrRestore(stack, DataComponentTypes.ITEM_NAME,
                 general.itemName() == null ? null : text.apply(KIND_ITEM_NAME, general.itemName()));
-        setOrRestore(stack, DataComponentTypes.LORE, lore(draft.lore().lines(), text));
+        setOrRestore(stack, DataComponentTypes.LORE, lore(draft.lore().lines(), loreText));
         setOrRestore(stack, DataComponentTypes.MAX_STACK_SIZE, general.maxStackSize());
         setOrRestore(stack, DataComponentTypes.MAX_DAMAGE, general.maxDamage());
         setOrRestore(stack, DataComponentTypes.UNBREAKABLE, general.unbreakable() ? Unit.INSTANCE : null);
@@ -102,15 +103,8 @@ public final class ItemPreview {
         }
     }
 
-    private static @Nullable LoreComponent lore(List<String> lines, BiFunction<Integer, String, Text> text) {
-        if (lines.isEmpty()) {
-            return null;
-        }
-        List<Text> rendered = new ArrayList<>(lines.size());
-        for (String line : lines) {
-            rendered.add(text.apply(KIND_LORE, line));
-        }
-        return new LoreComponent(rendered);
+    private static @Nullable LoreComponent lore(List<String> lines, Function<List<String>, List<Text>> loreText) {
+        return lines.isEmpty() ? null : new LoreComponent(loreText.apply(lines));
     }
 
     private static @Nullable Boolean glint(int mode) {

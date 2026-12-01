@@ -13,7 +13,9 @@ import java.util.List;
  * VarInt  protocol
  * VarInt  requestId     (echoed in the reply)
  * VarInt  count
- * { VarInt kind (0 custom name, 1 item name, 2 lore line), String text }[count]
+ * { VarInt kind, String text }[count]
+ * kind: 0 custom name, 1 item name, 2 one lore line (not sent by this mod),
+ *       3 whole lore, lines separated by '\n' (max 24000 bytes)
  * </pre>
  */
 public record PreviewRequestPayload(int protocol, int requestId, List<Entry> entries) implements CustomPayload {
@@ -35,7 +37,7 @@ public record PreviewRequestPayload(int protocol, int requestId, List<Entry> ent
                 throw new UnsupportedOperationException("Preview requests are only sent by the client");
             });
 
-    /** One text to render; {@code kind} is 0 custom name, 1 item name or 2 lore line. */
+    /** One text to render; {@code kind} is 0 custom name, 1 item name or 3 whole lore. */
     public record Entry(int kind, String text) {
     }
 

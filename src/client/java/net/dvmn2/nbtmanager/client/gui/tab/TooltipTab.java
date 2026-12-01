@@ -10,10 +10,13 @@ import net.minecraft.text.Text;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /** Edits which parts of the item tooltip are hidden. */
 public final class TooltipTab extends EditorTab {
+
+    private static final String FLAG_KEY_PREFIX = "nbtmanager.flag.";
 
     private boolean hideTooltip;
     private final Set<String> enabled;
@@ -35,7 +38,7 @@ public final class TooltipTab extends EditorTab {
         rows.add(toggleRow(Text.translatable("nbtmanager.tooltip.hide_all"), () -> hideTooltip,
                 value -> hideTooltip = value));
         for (String flag : source.allFlags()) {
-            rows.add(toggleRow(Text.literal(flag), () -> enabled.contains(flag), value -> {
+            rows.add(toggleRow(flagName(flag), () -> enabled.contains(flag), value -> {
                 if (value) {
                     enabled.add(flag);
                 } else {
@@ -60,5 +63,10 @@ public final class TooltipTab extends EditorTab {
             }
         }
         return base.withTooltip(new ItemData.Tooltip(hideTooltip, List.copyOf(flags)));
+    }
+
+    /** Translates a flag name; a flag the mod has no translation for is shown under its own name. */
+    private static Text flagName(String flag) {
+        return Text.translatableWithFallback(FLAG_KEY_PREFIX + flag.toLowerCase(Locale.ROOT), flag);
     }
 }
