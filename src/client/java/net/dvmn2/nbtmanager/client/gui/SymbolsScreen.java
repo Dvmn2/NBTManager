@@ -7,9 +7,11 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.OrderedText;
 import net.minecraft.text.Text;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -23,6 +25,9 @@ import java.util.function.Consumer;
  * are gray and turn white under the cursor. Insert reports the symbol, escaped for MiniMessage, and returns to the
  * editor; Esc or Cancel returns without a change. The catalog is built on a worker thread; everything else runs
  * on the client thread only.
+ *
+ * <p>The arrow keys move the selection through the table and turn the page when it leaves the shown one. While the
+ * search box has focus and holds text, Left and Right move its cursor instead.
  */
 public final class SymbolsScreen extends Screen {
 
@@ -68,6 +73,7 @@ public final class SymbolsScreen extends Screen {
     private boolean copied;
     private Text[] cellText = new Text[0];
     private int[] cellWidth = new int[0];
+    private @Nullable TextFieldWidget searchField;
     private ButtonWidget blockButton;
     private ButtonWidget previous;
     private ButtonWidget next;
@@ -111,6 +117,7 @@ public final class SymbolsScreen extends Screen {
             refresh();
         });
         addDrawableChild(search);
+        searchField = search;
 
         int footerTop = height - FOOTER_BUTTON_OFFSET;
         previous = addDrawableChild(ButtonWidget.builder(Text.literal("<"), pressed -> turnPage(-1))
@@ -165,6 +172,15 @@ public final class SymbolsScreen extends Screen {
         copied = false;
         updateButtons();
         return true;
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        int step = arrowStep(input.key());
+        if (step != 0 && !searchKeepsKey(input.key()) && moveSelection(step)) {
+            return true;
+        }
+        return super.keyPressed(input);
     }
 
     @Override
@@ -252,6 +268,52 @@ public final class SymbolsScreen extends Screen {
                     selected = -1;
                     copied = false;
                 }, null));
+    }
+
+    /** The change of the selected position for an arrow key: one cell sideways, one row up or down; 0 otherwise. */
+    private static int arrowStep(int key) {
+        return switch (key) {
+            case GLFW.GLFW_KEY_LEFT -> -1;
+            case GLFW.GLFW_KEY_RIGHT -> 1;
+            case GLFW.GLFW_KEY_UP -> -COLUMNS;
+            case GLFW.GLFW_KEY_DOWN -> COLUMNS;
+            default -> 0;
+        };
+    }
+
+    /** True if the focused search box needs the key to move its own cursor. */
+    private boolean searchKeepsKey(int key) {
+        boolean sideways = key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT;
+        return sideways && searchField != null && searchField.isFocused() && !query.isEmpty();
+    }
+
+    /**
+     * Moves the selection by {@code step} positions in the shown symbols, stopping at the first and the last one,
+     * and shows the page it lands on. Without a selection, the first symbol of the page is selected.
+     *
+     * @return true if there was a symbol to select
+     */
+    private boolean moveSelection(int step) {
+        if (shown.length == 0) {
+            return false;
+        }
+        int index = indexOfSelected();
+        int target = index < 0 ? page * pageSize()
+                : Math.max(0, Math.min(shown.length - 1, index + step));
+        selected = shown[target];
+        copied = false;
+        page = target / pageSize();
+        refresh();
+        return true;
+    }
+
+    private int indexOfSelected() {
+        for (int i = 0; i < shown.length; i++) {
+            if (shown[i] == selected) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     private void turnPage(int direction) {

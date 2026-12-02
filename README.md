@@ -48,7 +48,7 @@ src/client/java/net/dvmn2/nbtmanager/client
 | `ColorPickerScreen`        | saturation/value square, hue slider drawn over the hue map, alpha slider and a hex field; returns a text or shadow color as a MiniMessage tag pair |
 | `GradientScreen`           | two color choices (`ColorSelector` each, with recent color buttons) and a gradient bar between them; returns a `<gradient>` tag pair |
 | `RecentColorsScreen`       | one row per recent color slot: color, hex field and pin switch; opened from the color and gradient screens                      |
-| `SymbolsScreen`            | paged grid of Unicode symbols by block or by name search, with Copy and Insert; `SymbolCatalog` builds the data on a worker thread |
+| `SymbolsScreen`            | paged grid of Unicode symbols by block or by name search, arrow keys move the selection, with Copy and Insert; `SymbolCatalog` builds the data on a worker thread |
 | `PresetMenuScreen`         | Save / Load choice of the preset flow; `PresetSaveScreen` asks for a name, loading uses `PickerScreen`                           |
 | `PresetStore`              | saves, lists and deletes the presets stored in the config                                                                       |
 | `RecentColorStore`         | the five recent colors and their pins in the config; a pinned slot is skipped when a color is remembered                        |
