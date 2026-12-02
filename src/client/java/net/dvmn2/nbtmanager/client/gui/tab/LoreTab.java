@@ -1,7 +1,9 @@
 package net.dvmn2.nbtmanager.client.gui.tab;
 
+import net.dvmn2.nbtmanager.client.NBTManagerConfig;
 import net.dvmn2.nbtmanager.client.gui.ColorPickerScreen;
 import net.dvmn2.nbtmanager.client.gui.EditorScreen;
+import net.dvmn2.nbtmanager.client.gui.GradientScreen;
 import net.dvmn2.nbtmanager.client.gui.MarkupFlag;
 import net.dvmn2.nbtmanager.client.gui.PickerScreen;
 import net.dvmn2.nbtmanager.client.gui.PresetMenuScreen;
@@ -10,10 +12,16 @@ import net.dvmn2.nbtmanager.client.gui.SymbolsScreen;
 import net.dvmn2.nbtmanager.client.network.ItemData;
 import net.dvmn2.nbtmanager.client.network.ItemPayload;
 import net.dvmn2.nbtmanager.client.network.Tab;
+import net.dvmn2.nbtmanager.client.preset.RecentColorStore;
 import net.dvmn2.nbtmanager.client.state.NBTManagerState;
+import net.minecraft.client.gui.tooltip.Tooltip;
+import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.text.MutableText;
+import net.minecraft.text.Style;
 import net.minecraft.text.Text;
+import net.minecraft.util.Formatting;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -27,6 +35,10 @@ import java.util.List;
  * <p>An empty box means "no lore", so a lore of exactly one blank line cannot be typed; an item that already
  * has such a lore keeps it as long as the box is not changed.
  *
+ * <p>Right of the lore caption are seven square quick buttons for bold, italic, underlined, strikethrough,
+ * obfuscated, gradient and reset, then one square button per recent color. They act at once on the field edited
+ * last; the gradient button opens {@link GradientScreen}.
+ *
  * <p>Four buttons insert markup into the field that was edited last: flags and colors go to the cursor or around
  * the selection, a symbol replaces the selection, presets save or replace the selection. The pickers are separate
  * screens, so the selection is captured when a button is pressed and the cursor is restored when the tab is rebuilt.
@@ -38,6 +50,38 @@ public final class LoreTab extends EditorTab {
     private static final String LINE_SEPARATOR = "\n";
     private static final int MIN_BOX_HEIGHT = 36;
     private static final int BUTTON_COUNT = 4;
+    private static final int CAPTION_GAP = 6;
+    private static final int GROUP_GAP = 6;
+    private static final String RECENT_MARK = "\u2B1B";
+    private static final int COLOR_EMPTY_SLOT = 0x404040;
+
+    /** A quick format button: the tag it inserts and how its letter looks. */
+    private enum QuickFormat {
+        BOLD(MarkupFlag.BOLD, "B", Formatting.BOLD),
+        ITALIC(MarkupFlag.ITALIC, "I", Formatting.ITALIC),
+        UNDERLINED(MarkupFlag.UNDERLINED, "U", Formatting.UNDERLINE),
+        STRIKETHROUGH(MarkupFlag.STRIKETHROUGH, "S", Formatting.STRIKETHROUGH),
+        OBFUSCATED(MarkupFlag.OBFUSCATED, "O", Formatting.OBFUSCATED),
+        /** A single letter cannot show a gradient, so it gets a color between the default gradient ends. */
+        GRADIENT(MarkupFlag.GRADIENT, "G", Formatting.LIGHT_PURPLE),
+        /** The reset button has no symbol. */
+        RESET(MarkupFlag.RESET, "", null);
+
+        private final MarkupFlag flag;
+        private final String glyph;
+        private final @Nullable Formatting formatting;
+
+        QuickFormat(MarkupFlag flag, String glyph, @Nullable Formatting formatting) {
+            this.flag = flag;
+            this.glyph = glyph;
+            this.formatting = formatting;
+        }
+
+        Text glyphText() {
+            MutableText text = Text.literal(glyph);
+            return formatting == null ? text : text.formatted(formatting);
+        }
+    }
 
     /** The text field the markup buttons act on. */
     private enum Target { NAME, LORE }
@@ -74,10 +118,9 @@ public final class LoreTab extends EditorTab {
         List<Row> rows = new ArrayList<>();
         rows.add(new Row(CONTROL_HEIGHT, this::buildNameRow));
         rows.add(new Row(CONTROL_HEIGHT, this::buildButtonRow));
-        rows.add(new Row(CAPTION_HEIGHT, rowTop ->
-                label(left(), rowTop, Text.translatable("nbtmanager.lore.lines"))));
+        rows.add(new Row(CONTROL_HEIGHT, this::buildCaptionRow));
         // Four rows, each followed by a gap; the box takes everything the other three rows leave.
-        int used = 2 * CONTROL_HEIGHT + CAPTION_HEIGHT + 4 * ROW_GAP;
+        int used = 3 * CONTROL_HEIGHT + 4 * ROW_GAP;
         int boxHeight = Math.max(MIN_BOX_HEIGHT, contentHeight() - used);
         rows.add(new Row(boxHeight, rowTop -> buildLoreBox(rowTop, boxHeight)));
         return rows;
@@ -133,6 +176,55 @@ public final class LoreTab extends EditorTab {
                     Text.translatable("nbtmanager.lore." + keys[i]), actions[i]);
         }
     }
+
+    // ---------- Quick buttons ----------
+
+    /** The lore caption with the quick format buttons and the recent color buttons to its right. */
+    private void buildCaptionRow(int rowTop) {
+        Text caption = Text.translatable("nbtmanager.lore.lines");
+        label(left(), rowTop, caption);
+        int x = left() + screen.font().getWidth(caption) + CAPTION_GAP;
+        for (QuickFormat format : QuickFormat.values()) {
+            MarkupFlag flag = format.flag;
+            Runnable action = format == QuickFormat.GRADIENT ? this::openGradient
+                    : () -> applyNow(flag.open(), flag.close());
+            addQuickButton(x, rowTop, format.glyphText(), flag.label(), action);
+            x += SMALL_BUTTON + GAP;
+        }
+        x += GROUP_GAP - GAP;
+        for (int color : RecentColorStore.colors()) {
+            boolean empty = color == NBTManagerConfig.NO_COLOR;
+            Text mark = Text.literal(RECENT_MARK)
+                    .setStyle(Style.EMPTY.withColor(empty ? COLOR_EMPTY_SLOT : color));
+            ColorPickerScreen.Result result = new ColorPickerScreen.Result(color, 0, false);
+            ButtonWidget button = addQuickButton(x, rowTop, mark,
+                    empty ? null : Text.literal(result.openTag()), () -> applyNow(result.openTag(), result.closeTag()));
+            button.active = !empty;
+            x += SMALL_BUTTON + GAP;
+        }
+    }
+
+    private ButtonWidget addQuickButton(int x, int rowTop, Text glyph, @Nullable Text tooltip, Runnable action) {
+        ButtonWidget button = button(x, rowTop, SMALL_BUTTON, glyph, action);
+        if (tooltip != null) {
+            button.setTooltip(Tooltip.of(tooltip));
+        }
+        return button;
+    }
+
+    /** Inserts markup into the field edited last at once and shows the result. */
+    private void applyNow(String open, @Nullable String close) {
+        captureSelection();
+        wrap(open, close);
+        rebuild();
+    }
+
+    private void openGradient() {
+        captureSelection();
+        screen.open(parent -> new GradientScreen(parent, gradient -> wrap(gradient.openTag(), gradient.closeTag())));
+    }
+
+    // ---------- Fields and menus ----------
 
     private void buildLoreBox(int rowTop, int boxHeight) {
         EditBoxWidget box = editBox(left(), rowTop, contentWidth(), boxHeight, text, maxTotalLength(), value -> {

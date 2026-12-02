@@ -28,12 +28,12 @@ src/client/java/net/dvmn2/nbtmanager/client
 ├── NBTManagerController      key handling and server message reactions
 ├── mixin/                    HandledScreenMixin, CreativeSlotAccessor, EditBoxWidgetAccessor, EditBoxAccessor,
 │                             TextFieldWidgetAccessor
-├── preset/                   PresetStore
+├── preset/                   PresetStore, RecentColorStore
 ├── network/                  payload records, ItemData, NBTManagerProtocol
 ├── state/                    NBTManagerState (hello, pending open request)
 ├── command/                  /nbtm tree
-└── gui/                      EditorScreen, PickerScreen, ColorPickerScreen, SymbolsScreen, PresetMenuScreen, PresetSaveScreen,
-                              MarkupFlag, SelectionAccess, ItemPreview, RegistryIds, tab/*
+└── gui/                      EditorScreen, PickerScreen, ColorPickerScreen, GradientScreen, RecentColorsScreen, SymbolsScreen,
+                              PresetMenuScreen, PresetSaveScreen, ColorSelector, HueSlider, ValueSlider, MarkupFlag, SelectionAccess, ItemPreview, RegistryIds, tab/*
 ```
 
 | Class                      | Responsibility                                                                                                                  |
@@ -46,9 +46,12 @@ src/client/java/net/dvmn2/nbtmanager/client
 | `EditorTab` and subclasses | one editor page each: draft, paged rows, lenient `merge`, strict `validate`                                                     |
 | `PickerScreen`             | paged, searchable list of entries (enchantments, attributes, markup flags, presets) shown over the editor; optional delete       |
 | `ColorPickerScreen`        | saturation/value square, hue slider drawn over the hue map, alpha slider and a hex field; returns a text or shadow color as a MiniMessage tag pair |
+| `GradientScreen`           | two color choices (`ColorSelector` each, with recent color buttons) and a gradient bar between them; returns a `<gradient>` tag pair |
+| `RecentColorsScreen`       | one row per recent color slot: color, hex field and pin switch; opened from the color and gradient screens                      |
 | `SymbolsScreen`            | paged grid of Unicode symbols by block or by name search, with Copy and Insert; `SymbolCatalog` builds the data on a worker thread |
 | `PresetMenuScreen`         | Save / Load choice of the preset flow; `PresetSaveScreen` asks for a name, loading uses `PickerScreen`                           |
 | `PresetStore`              | saves, lists and deletes the presets stored in the config                                                                       |
+| `RecentColorStore`         | the five recent colors and their pins in the config; a pinned slot is skipped when a color is remembered                        |
 | `SelectionAccess`          | reads and sets the cursor and selection of text widgets; the only user of the three text accessors                              |
 | `EditBoxWidgetAccessor`, `EditBoxAccessor`, `TextFieldWidgetAccessor` | expose the private cursor and selection of the multi-line box and the single-line field |
 | `ItemPreview`              | builds the approximate preview stack from the client's item and the draft                                                       |
@@ -90,12 +93,18 @@ throws, because the game never calls it.
   "enabled": true,
   "presets": [
     { "name": "Rare", "text": "<gold><bold>Rare</bold></gold>" }
-  ]
+  ],
+  "recentColors": [16711680, 255, -1, -1, -1],
+  "pinnedColors": [false, true, false, false, false]
 }
 ```
 
 `presets` holds the Lore tab presets: at most 64, a name of up to 32 characters (unique ignoring case) and a text of
 up to 4096 characters. On load, entries that break these rules are dropped.
+
+`recentColors` holds the five recent color slots as decimal `0xRRGGBB` numbers, newest first, `-1` for an empty slot;
+`pinnedColors` has one flag per slot. A pinned slot keeps its color and is skipped when a new color is remembered.
+On load, the lists are cut or padded to five entries, invalid colors become `-1` and a pin on an empty slot is dropped.
 
 The `modifier` key of versions before 1.1.0 is ignored when reading and dropped on the next write. The key itself is
 stored by the game in `options.txt`, not here. No cache and no downloads.
@@ -135,6 +144,12 @@ stored by the game in `options.txt`, not here. No cache and no downloads.
   answers with a JSON array holding one component per stored lore line, so the preview shows what will be stored.
 - Enchantment and attribute fields have a `...` button that opens `PickerScreen`. The editor keeps its drafts
   and rebuilds itself from them when the picker returns.
+- Right of the Lore caption are seven square quick buttons (bold, italic, underlined, strikethrough, obfuscated,
+  gradient, reset) and five recent color buttons. They act at once on the field edited last, like the picker
+  results; the gradient button opens `GradientScreen`. A recent color is remembered when OK is pressed on the color
+  or gradient screen (both gradient colors); the button under OK and Cancel opens `RecentColorsScreen`, where a slot
+  can be set by hex and pinned. The letter on the gradient button is one fixed color because a single glyph cannot
+  show a gradient. The quick buttons need about 245 px next to the caption.
 - The Lore tab has Flags, Colors, Symbols and Presets buttons for the field that has focus (custom name or lore). The
   selection is captured when a button is pressed, because the pickers are separate screens and the editor rebuilds
   its widgets when they return; the cursor is then placed after the inserted text. Without a selection only the

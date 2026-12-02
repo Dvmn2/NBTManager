@@ -19,9 +19,10 @@ import java.util.function.Consumer;
 
 /**
  * A table of Unicode symbols shown over the editor: a Unicode block (or a search by symbol name) fills a paged
- * grid, a click selects a symbol and the column on the right shows it with Copy and Insert buttons. Insert reports
- * the symbol, escaped for MiniMessage, and returns to the editor; Esc or Cancel returns without a change. The
- * catalog is built on a worker thread; everything else runs on the client thread only.
+ * grid, a click selects a symbol and the column on the right shows it with Copy and Insert buttons. The symbols
+ * are gray and turn white under the cursor. Insert reports the symbol, escaped for MiniMessage, and returns to the
+ * editor; Esc or Cancel returns without a change. The catalog is built on a worker thread; everything else runs
+ * on the client thread only.
  */
 public final class SymbolsScreen extends Screen {
 
@@ -50,6 +51,7 @@ public final class SymbolsScreen extends Screen {
     private static final int CODE_POINT_BACKSLASH = '\\';
     private static final int COLOR_TEXT = 0xFFFFFFFF;
     private static final int COLOR_INFO = 0xFFAAAAAA;
+    private static final int COLOR_SYMBOL = 0xFF808080;
     private static final int COLOR_CELL_HOVER = 0x40FFFFFF;
     private static final int COLOR_CELL_SELECTED = 0x80FFAA00;
     private static final int COLOR_PREVIEW_BACKGROUND = 0xFF202020;
@@ -327,13 +329,15 @@ public final class SymbolsScreen extends Screen {
         for (int i = 0; i < cellText.length; i++) {
             int x = gridLeft + (i % COLUMNS) * CELL;
             int y = GRID_TOP + (i / COLUMNS) * CELL;
-            if (shown[from + i] == selected) {
+            boolean isSelected = shown[from + i] == selected;
+            boolean isHovered = from + i == hovered;
+            if (isSelected) {
                 context.fill(x, y, x + CELL, y + CELL, COLOR_CELL_SELECTED);
-            } else if (from + i == hovered) {
+            } else if (isHovered) {
                 context.fill(x, y, x + CELL, y + CELL, COLOR_CELL_HOVER);
             }
             context.drawTextWithShadow(textRenderer, cellText[i], x + (CELL - cellWidth[i]) / 2,
-                    y + (CELL - textRenderer.fontHeight) / 2, COLOR_TEXT);
+                    y + (CELL - textRenderer.fontHeight) / 2, isSelected || isHovered ? COLOR_TEXT : COLOR_SYMBOL);
         }
     }
 

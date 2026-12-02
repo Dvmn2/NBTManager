@@ -42,9 +42,14 @@ public enum MarkupFlag {
         return close;
     }
 
+    /** Returns the translated name of the tag. */
+    public Text label() {
+        return Text.translatable("nbtmanager.markup." + key);
+    }
+
     /** Returns the picker row: the translated name and the tag in gray. */
     public PickerScreen.Entry<MarkupFlag> toEntry() {
-        Text name = Text.translatable("nbtmanager.markup." + key);
+        Text name = label();
         Text label = Text.empty().append(name).append(Text.literal("  " + open).formatted(Formatting.GRAY));
         return new PickerScreen.Entry<>(this, label, name.getString() + " " + open);
     }

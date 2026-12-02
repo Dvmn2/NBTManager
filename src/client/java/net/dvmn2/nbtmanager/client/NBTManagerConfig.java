@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +40,11 @@ public final class NBTManagerConfig {
     public static final int MAX_PRESET_NAME_LENGTH = 32;
     /** The longest preset text in characters. */
     public static final int MAX_PRESET_TEXT_LENGTH = 4096;
+    /** The number of recent color slots on the Lore tab. */
+    public static final int RECENT_SLOTS = 5;
+    /** The value of an empty recent color slot. */
+    public static final int NO_COLOR = -1;
+    private static final int RGB_MASK = 0xFFFFFF;
 
     /**
      * A saved piece of markup text.
@@ -56,6 +62,12 @@ public final class NBTManagerConfig {
 
     /** Saved text presets in the order they were created; edit only through {@code PresetStore}. */
     public List<Preset> presets = new ArrayList<>();
+
+    /** Recent colors as {@code 0xRRGGBB}, {@link #NO_COLOR} for an empty slot; edit via {@code RecentColorStore}. */
+    public int[] recentColors = emptyColors();
+
+    /** Per slot: true if the slot keeps its color instead of taking new ones; edit only through the store. */
+    public boolean[] pinnedColors = new boolean[RECENT_SLOTS];
 
     /** Returns the loaded configuration. */
     public static synchronized NBTManagerConfig get() {
@@ -98,6 +110,7 @@ public final class NBTManagerConfig {
             return new NBTManagerConfig();
         }
         loaded.sanitizePresets();
+        loaded.sanitizeColors();
         return loaded;
     }
 
@@ -118,6 +131,28 @@ public final class NBTManagerConfig {
             }
         }
         presets = new ArrayList<>(unique.values().stream().limit(MAX_PRESETS).toList());
+    }
+
+    /** Brings the recent colors to exactly {@link #RECENT_SLOTS} valid slots; a pinned slot needs a color. */
+    private void sanitizeColors() {
+        int[] colors = emptyColors();
+        boolean[] pinned = new boolean[RECENT_SLOTS];
+        for (int i = 0; i < RECENT_SLOTS; i++) {
+            if (recentColors != null && i < recentColors.length && recentColors[i] >= 0
+                    && recentColors[i] <= RGB_MASK) {
+                colors[i] = recentColors[i];
+            }
+            pinned[i] = pinnedColors != null && i < pinnedColors.length && pinnedColors[i]
+                    && colors[i] != NO_COLOR;
+        }
+        recentColors = colors;
+        pinnedColors = pinned;
+    }
+
+    private static int[] emptyColors() {
+        int[] colors = new int[RECENT_SLOTS];
+        Arrays.fill(colors, NO_COLOR);
+        return colors;
     }
 
     private static Path path() {
