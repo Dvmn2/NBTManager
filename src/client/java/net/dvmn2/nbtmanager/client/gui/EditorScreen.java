@@ -306,6 +306,11 @@ public final class EditorScreen extends Screen {
 
         currentTab.build(contentLeft, contentTop, contentWidth, contentHeight);
         refreshPreview();
+        // The texts the item already has are rendered by the server too; without this the preview shows their
+        // source until the first edit.
+        if (previewDebounceTicks <= 0) {
+            previewDebounceTicks = 1;
+        }
     }
 
     @Override
@@ -450,7 +455,13 @@ public final class EditorScreen extends Screen {
         List<OrderedText> lines = new ArrayList<>();
         try {
             for (Text line : getTooltipFromItem(client, previewStack)) {
-                lines.addAll(textRenderer.wrapLines(line, PREVIEW_WIDTH - 2 * PREVIEW_PADDING));
+                List<OrderedText> wrapped = textRenderer.wrapLines(line, PREVIEW_WIDTH - 2 * PREVIEW_PADDING);
+                // An empty line wraps to nothing, but it is a line of the tooltip all the same.
+                if (wrapped.isEmpty()) {
+                    lines.add(OrderedText.EMPTY);
+                } else {
+                    lines.addAll(wrapped);
+                }
             }
         } catch (RuntimeException ex) {
             // The preview is cosmetic: log once and show an empty tooltip rather than closing the editor.

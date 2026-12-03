@@ -34,6 +34,8 @@ public final class RichTextBox extends ClickableWidget {
     private static final int COLOR_BORDER = 0xFFA0A0A0;
     private static final int COLOR_BACKGROUND = 0xFF000000;
     private static final int COLOR_TEXT = 0xFFE0E0E0;
+    /** The color Minecraft gives lore text that has none. */
+    private static final int COLOR_LORE = 0xFFAA00AA;
     private static final int COLOR_SELECTION = 0xA03366CC;
     private static final int COLOR_CURSOR = 0xFFD0D0D0;
     private static final int COLOR_SCROLLBAR = 0xFF808080;
@@ -179,7 +181,7 @@ public final class RichTextBox extends ClickableWidget {
             }
             int left = lineLeft();
             drawSelection(context, line, left, top);
-            context.drawTextWithShadow(font, lineText(line), left, top, COLOR_TEXT);
+            context.drawTextWithShadow(font, lineText(line), left, top, multiline ? COLOR_LORE : COLOR_TEXT);
         }
         if (isFocused() && Util.getMeasuringTimeMs() / BLINK_MS % 2 == 0) {
             drawCursor(context);

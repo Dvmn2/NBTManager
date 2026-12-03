@@ -91,6 +91,16 @@ final class MarkupView {
             this.phase = phase;
             this.start = start;
         }
+
+        /** Whether the colors of this tag depend on its extent. */
+        boolean isPalette() {
+            return kind == Kind.GRADIENT || kind == Kind.RAINBOW || kind == Kind.TRANSITION;
+        }
+
+        /** The same tag opened again at {@code visible}. */
+        Entry restartedAt(int visible) {
+            return new Entry(kind, key, decoration, enabled, colors, reversed, phase, visible);
+        }
     }
 
     /** A tag read from the source: its name, arguments and the index just after its closing bracket. */
@@ -139,7 +149,7 @@ final class MarkupView {
             } else if (c == '<') {
                 Tag tag = readTag(source, i);
                 if (tag != null && tag.closing()) {
-                    if (close(tag, stack, plain.length())) {
+                    if (close(tag, stack, everything, plain.length())) {
                         stale = true;
                         i = tag.end();
                         continue;
@@ -255,17 +265,29 @@ final class MarkupView {
         return true;
     }
 
-    /** Closes the matching open tag and everything opened after it; returns false when none matches. */
-    private static boolean close(Tag tag, List<Entry> stack, int visible) {
+    /**
+     * Closes the matching open tag and nothing else; returns false when none matches. This is the server's reading
+     * too: a closing tag whose tag has others open above it is rewritten there to close and open those again. A
+     * gradient-like tag above starts anew at this point, so it gets a new entry that begins here.
+     */
+    private static boolean close(Tag tag, List<Entry> stack, List<Entry> everything, int visible) {
         String key = keyOf(tag.name());
         for (int i = stack.size() - 1; i >= 0; i--) {
-            if (stack.get(i).key.equals(key)) {
-                for (int k = stack.size() - 1; k >= i; k--) {
-                    stack.get(k).end = visible;
-                    stack.remove(k);
-                }
-                return true;
+            if (!stack.get(i).key.equals(key)) {
+                continue;
             }
+            stack.get(i).end = visible;
+            stack.remove(i);
+            for (int k = i; k < stack.size(); k++) {
+                Entry above = stack.get(k);
+                if (above.isPalette()) {
+                    above.end = visible;
+                    Entry restarted = above.restartedAt(visible);
+                    stack.set(k, restarted);
+                    everything.add(restarted);
+                }
+            }
+            return true;
         }
         return false;
     }
