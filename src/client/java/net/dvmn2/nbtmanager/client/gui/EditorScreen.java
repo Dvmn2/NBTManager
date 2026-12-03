@@ -23,6 +23,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.item.ItemStack;
@@ -47,7 +48,8 @@ import java.util.function.Function;
 
 /**
  * The item editor: tab buttons on the left, the active tab in the middle, an approximate item preview on the
- * right and Save / Cancel at the bottom. Client thread only.
+ * right and Save / Cancel at the bottom, followed by the view switch of the active tab when it has one. Client
+ * thread only.
  *
  * <p>Edits live only in the tabs' drafts until Save; the server validates them again and answers with a
  * result that closes the screen on success.
@@ -66,6 +68,7 @@ public final class EditorScreen extends Screen {
     private static final int FOOTER_BUTTON_OFFSET = 24;
     private static final int SAVE_BUTTON_WIDTH = 120;
     private static final int CANCEL_BUTTON_WIDTH = 80;
+    private static final int VIEW_BUTTON_WIDTH = 140;
     private static final int PREVIEW_WIDTH = 170;
     private static final int PREVIEW_PADDING = 4;
     private static final int PREVIEW_ICON_SIZE = 22;
@@ -91,6 +94,7 @@ public final class EditorScreen extends Screen {
     private final @Nullable EditorTab firstTab;
     private @Nullable EditorTab currentTab;
     private ButtonWidget saveButton;
+    private ButtonWidget viewButton;
     private List<OrderedText> previewLines = List.of();
     private ItemStack previewStack;
     private List<PreviewRequestPayload.Entry> pendingEntries = List.of();
@@ -293,6 +297,13 @@ public final class EditorScreen extends Screen {
                 .dimensions(contentLeft + SAVE_BUTTON_WIDTH + MARGIN, footerTop, CANCEL_BUTTON_WIDTH, BUTTON_HEIGHT)
                 .build());
 
+        int viewLeft = contentLeft + SAVE_BUTTON_WIDTH + MARGIN + CANCEL_BUTTON_WIDTH + MARGIN;
+        viewButton = addDrawableChild(ButtonWidget.builder(Text.empty(), pressed -> switchView())
+                .dimensions(viewLeft, footerTop, VIEW_BUTTON_WIDTH, BUTTON_HEIGHT)
+                .tooltip(Tooltip.of(Text.translatable("nbtmanager.view.tooltip")))
+                .build());
+        updateViewButton();
+
         currentTab.build(contentLeft, contentTop, contentWidth, contentHeight);
         refreshPreview();
     }
@@ -347,7 +358,24 @@ public final class EditorScreen extends Screen {
         currentTab = tab;
         confirmDiscard = false;
         tabButtons.forEach((candidate, button) -> button.active = candidate != tab);
+        updateViewButton();
         tab.build(contentLeft, contentTop, contentWidth, contentHeight);
+    }
+
+    private void switchView() {
+        if (currentTab != null) {
+            currentTab.switchView();
+            updateViewButton();
+        }
+    }
+
+    /** Shows the view switch of the active tab, or hides the button when the tab has none. */
+    private void updateViewButton() {
+        Text label = currentTab == null ? null : currentTab.viewSwitchLabel();
+        viewButton.visible = label != null;
+        if (label != null) {
+            viewButton.setMessage(label);
+        }
     }
 
     private void setStatus(Text text, int color) {

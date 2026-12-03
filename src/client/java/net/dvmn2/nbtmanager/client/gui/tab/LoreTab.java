@@ -7,6 +7,7 @@ import net.dvmn2.nbtmanager.client.gui.GradientScreen;
 import net.dvmn2.nbtmanager.client.gui.MarkupFlag;
 import net.dvmn2.nbtmanager.client.gui.PickerScreen;
 import net.dvmn2.nbtmanager.client.gui.PresetMenuScreen;
+import net.dvmn2.nbtmanager.client.gui.RichTextBox;
 import net.dvmn2.nbtmanager.client.gui.SelectionAccess;
 import net.dvmn2.nbtmanager.client.gui.SymbolsScreen;
 import net.dvmn2.nbtmanager.client.network.ItemData;
@@ -16,6 +17,7 @@ import net.dvmn2.nbtmanager.client.preset.RecentColorStore;
 import net.dvmn2.nbtmanager.client.state.NBTManagerState;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
+import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
 import net.minecraft.text.MutableText;
@@ -27,6 +29,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Edits the custom name and the lore. The lore is one multi-line text box: every line of the box is one lore
@@ -34,6 +37,10 @@ import java.util.List;
  *
  * <p>An empty box means "no lore", so a lore of exactly one blank line cannot be typed; an item that already
  * has such a lore keeps it as long as the box is not changed.
+ *
+ * <p>Two views show the same text, and the editor's view switch (right of Cancel) flips between them. The
+ * formatted view, the default, hides the tags and draws their effect ({@link RichTextBox}); the flags view shows
+ * the MiniMessage source in plain text boxes. The draft is always the source, so nothing is lost by switching.
  *
  * <p>Right of the lore caption are seven square quick buttons for bold, italic, underlined, strikethrough,
  * obfuscated, gradient and reset, then one square button per recent color. They act at once on the field edited
@@ -90,8 +97,9 @@ public final class LoreTab extends EditorTab {
     private final String originalText;
     private String customName;
     private String text;
-    private @Nullable TextFieldWidget nameField;
-    private @Nullable EditBoxWidget loreBox;
+    private @Nullable ClickableWidget nameWidget;
+    private @Nullable ClickableWidget loreWidget;
+    private boolean formatted = true;
     private Target target = Target.LORE;
     private int selectionStart;
     private int selectionEnd;
@@ -113,8 +121,8 @@ public final class LoreTab extends EditorTab {
 
     @Override
     protected List<Row> rows() {
-        nameField = null;
-        loreBox = null;
+        nameWidget = null;
+        loreWidget = null;
         List<Row> rows = new ArrayList<>();
         rows.add(new Row(CONTROL_HEIGHT, this::buildNameRow));
         rows.add(new Row(CONTROL_HEIGHT, this::buildButtonRow));
@@ -149,20 +157,35 @@ public final class LoreTab extends EditorTab {
         return null;
     }
 
+    @Override
+    public Text viewSwitchLabel() {
+        return Text.translatable(formatted ? "nbtmanager.view.formatted" : "nbtmanager.view.flags");
+    }
+
+    @Override
+    public void switchView() {
+        captureSelection();
+        formatted = !formatted;
+        restoreTarget = target;
+        restoreCursor = selectionEnd;
+        rebuild();
+    }
+
     private void buildNameRow(int rowTop) {
         label(left(), rowTop, Text.translatable("nbtmanager.lore.custom_name"));
-        TextFieldWidget field = textField(left() + LABEL_WIDTH, rowTop, contentWidth() - LABEL_WIDTH, customName,
-                hello.maxTextLength(), value -> {
-                    customName = value;
-                    target = Target.NAME;
-                    screen.onChanged(true);
-                });
-        nameField = field;
-        if (restoreTarget == Target.NAME) {
-            SelectionAccess.place(field, restoreCursor);
-            screen.setFocused(field);
-            restoreTarget = null;
-        }
+        int fieldLeft = left() + LABEL_WIDTH;
+        int fieldWidth = contentWidth() - LABEL_WIDTH;
+        Consumer<String> onChange = value -> {
+            customName = value;
+            target = Target.NAME;
+            screen.onChanged(true);
+        };
+        ClickableWidget field = formatted
+                ? screen.addContent(new RichTextBox(screen.font(), fieldLeft, rowTop, fieldWidth, CONTROL_HEIGHT,
+                        false, hello.maxTextLength(), customName, onChange))
+                : textField(fieldLeft, rowTop, fieldWidth, customName, hello.maxTextLength(), onChange);
+        nameWidget = field;
+        restoreFocus(Target.NAME, field);
     }
 
     private void buildButtonRow(int rowTop) {
@@ -227,17 +250,33 @@ public final class LoreTab extends EditorTab {
     // ---------- Fields and menus ----------
 
     private void buildLoreBox(int rowTop, int boxHeight) {
-        EditBoxWidget box = editBox(left(), rowTop, contentWidth(), boxHeight, text, maxTotalLength(), value -> {
+        Consumer<String> onChange = value -> {
             text = value;
             target = Target.LORE;
             screen.onChanged(true);
-        });
-        loreBox = box;
-        if (restoreTarget == Target.LORE) {
-            SelectionAccess.place(box, restoreCursor);
-            screen.setFocused(box);
-            restoreTarget = null;
+        };
+        ClickableWidget box = formatted
+                ? screen.addContent(new RichTextBox(screen.font(), left(), rowTop, contentWidth(), boxHeight, true,
+                        maxTotalLength(), text, onChange))
+                : editBox(left(), rowTop, contentWidth(), boxHeight, text, maxTotalLength(), onChange);
+        loreWidget = box;
+        restoreFocus(Target.LORE, box);
+    }
+
+    /** Puts the cursor back into a rebuilt field when it is the one the player was editing. */
+    private void restoreFocus(Target which, ClickableWidget widget) {
+        if (restoreTarget != which) {
+            return;
         }
+        if (widget instanceof RichTextBox box) {
+            SelectionAccess.place(box, restoreCursor);
+        } else if (widget instanceof TextFieldWidget field) {
+            SelectionAccess.place(field, restoreCursor);
+        } else if (widget instanceof EditBoxWidget box) {
+            SelectionAccess.place(box, restoreCursor);
+        }
+        screen.setFocused(widget);
+        restoreTarget = null;
     }
 
     private void openFlags() {
@@ -273,17 +312,20 @@ public final class LoreTab extends EditorTab {
      * having its cursor at the end.
      */
     private void captureSelection() {
-        if (nameField != null && nameField.isFocused()) {
+        if (nameWidget != null && nameWidget.isFocused()) {
             target = Target.NAME;
-        } else if (loreBox != null && loreBox.isFocused()) {
+        } else if (loreWidget != null && loreWidget.isFocused()) {
             target = Target.LORE;
         }
         String current = currentText();
         SelectionAccess.Range range = new SelectionAccess.Range(current.length(), current.length());
-        if (target == Target.NAME && nameField != null) {
-            range = SelectionAccess.of(nameField);
-        } else if (target == Target.LORE && loreBox != null) {
-            range = SelectionAccess.of(loreBox);
+        ClickableWidget widget = target == Target.NAME ? nameWidget : loreWidget;
+        if (widget instanceof RichTextBox box) {
+            range = SelectionAccess.of(box);
+        } else if (widget instanceof TextFieldWidget field) {
+            range = SelectionAccess.of(field);
+        } else if (widget instanceof EditBoxWidget box) {
+            range = SelectionAccess.of(box);
         }
         selectionStart = Math.min(range.start(), current.length());
         selectionEnd = Math.min(range.end(), current.length());

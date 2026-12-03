@@ -36,6 +36,11 @@ public final class SelectionAccess {
         return ordered(model.nbtmanager$getCursor(), model.nbtmanager$getSelectionEnd(), box.getText().length());
     }
 
+    /** Returns the selection of a formatted box as positions in its source, or its cursor as an empty range. */
+    public static Range of(RichTextBox box) {
+        return box.sourceSelection();
+    }
+
     /** Puts the cursor of a single-line field at {@code cursor} and clears its selection. */
     public static void place(TextFieldWidget field, int cursor) {
         field.setCursor(clamp(cursor, field.getText().length()), false);
@@ -47,6 +52,11 @@ public final class SelectionAccess {
         int position = clamp(cursor, box.getText().length());
         model.nbtmanager$setCursor(position);
         model.nbtmanager$setSelectionEnd(position);
+    }
+
+    /** Puts the cursor of a formatted box at a position in its source and clears its selection. */
+    public static void place(RichTextBox box, int sourcePosition) {
+        box.placeAtSource(sourcePosition);
     }
 
     private static Range ordered(int first, int second, int length) {

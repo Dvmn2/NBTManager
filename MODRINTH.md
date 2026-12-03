@@ -7,6 +7,7 @@ Client mod that lets server administrators edit an item's name, lore, enchantmen
 - Tabs for general properties, name and lore, enchantments, attributes, tooltip visibility and data entries
 - Names and lore use MiniMessage markup, with a live preview rendered by the server
 - The Lore tab holds the custom name and one multi-line box for the lore: Enter starts a new lore line, a tag such as `<red>` stays active on the following lines until it is closed, and an empty box removes the lore
+- The Lore tab shows names and lore formatted by default: the tags are hidden and their effect (bold, colors, gradients and so on) is drawn right in the box, and you can type in it. The button right of Cancel switches to the view with the MiniMessage flags and back
 - Enchantments and attributes are picked from a searchable list with translated names
 - The Lore tab has quick buttons for bold, italic, underlined, strikethrough, obfuscated, gradient (opens a two-color gradient picker) and reset, and five buttons with your recent colors (each can be pinned in a settings screen). It also has buttons for markup: Flags inserts a tag (bold, gradient and others) at the cursor or around the selected text, Colors opens a color square with a hue map and inserts a color (or shadow color) tag, Symbols opens a table of Unicode symbols (by block or by name, arrow keys move the selection) that can be copied or inserted over the selection, Presets saves the selected text (or all of it) under a name and loads it back later
 - Tooltip options are shown with readable, translated names

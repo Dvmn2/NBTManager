@@ -99,6 +99,19 @@ public abstract class EditorTab {
         return null;
     }
 
+    /**
+     * Returns the label of the button that switches between two views of this tab, or null when the tab has only
+     * one view. The editor shows the button right of Cancel while this tab is active.
+     */
+    public @Nullable Text viewSwitchLabel() {
+        return null;
+    }
+
+    /** Switches to the other view; called when the button of {@link #viewSwitchLabel()} is pressed. */
+    public void switchView() {
+        // A tab with a single view has nothing to switch.
+    }
+
     /** Returns true if the draft differs from the item the editor was opened on. */
     public final boolean isDirty() {
         return !merge(source.data()).equals(source.data());
