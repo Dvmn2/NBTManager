@@ -26,6 +26,7 @@ import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.tooltip.Tooltip;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.item.ItemStack;
 import net.minecraft.registry.RegistryOps;
 import net.minecraft.text.OrderedText;
@@ -326,6 +327,14 @@ public final class EditorScreen extends Screen {
         if (previewVisible) {
             renderPreview(context);
         }
+    }
+
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        if (currentTab != null && currentTab.keyPressed(input)) {
+            return true;
+        }
+        return super.keyPressed(input);
     }
 
     @Override

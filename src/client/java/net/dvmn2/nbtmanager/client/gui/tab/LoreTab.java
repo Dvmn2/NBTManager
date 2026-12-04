@@ -4,6 +4,7 @@ import net.dvmn2.nbtmanager.client.NBTManagerConfig;
 import net.dvmn2.nbtmanager.client.gui.ColorPickerScreen;
 import net.dvmn2.nbtmanager.client.gui.EditorScreen;
 import net.dvmn2.nbtmanager.client.gui.GradientScreen;
+import net.dvmn2.nbtmanager.client.gui.MarkupEditor;
 import net.dvmn2.nbtmanager.client.gui.MarkupFlag;
 import net.dvmn2.nbtmanager.client.gui.PickerScreen;
 import net.dvmn2.nbtmanager.client.gui.PresetMenuScreen;
@@ -20,14 +21,19 @@ import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Style;
 import net.minecraft.text.Text;
 import net.minecraft.util.Formatting;
+import net.minecraft.util.Util;
 import org.jetbrains.annotations.Nullable;
+import org.lwjgl.glfw.GLFW;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -46,6 +52,11 @@ import java.util.function.Consumer;
  * obfuscated, gradient and reset, then one square button per recent color. They act at once on the field edited
  * last; the gradient button opens {@link GradientScreen}.
  *
+ * <p>Every change of the custom name or the lore, typed or made by a button, is a step of one history for the whole
+ * tab. Ctrl+Z undoes a step, Ctrl+Shift+Z and Ctrl+Y redo it, whichever widget has focus. Characters typed or
+ * deleted one after another join into one step until a pause or another kind of edit breaks the series. The
+ * history lives as long as the editor.
+ *
  * <p>Four buttons insert markup into the field that was edited last: flags and colors go to the cursor or around
  * the selection, a symbol replaces the selection, presets save or replace the selection. The pickers are separate
  * screens, so the selection is captured when a button is pressed and the cursor is restored when the tab is rebuilt.
@@ -61,6 +72,12 @@ public final class LoreTab extends EditorTab {
     private static final int GROUP_GAP = 6;
     private static final String RECENT_MARK = "\u2B1B";
     private static final int COLOR_EMPTY_SLOT = 0x404040;
+    /** Most steps the history keeps. */
+    private static final int MAX_HISTORY = 200;
+    /** Longest pause between two typed characters that still belong to one step, milliseconds. */
+    private static final long JOIN_WINDOW_MS = 1000L;
+    /** Most characters a single typed or deleted character adds to the source (an escaped bracket is two). */
+    private static final int MAX_TYPED_DELTA = 2;
 
     /** A quick format button: the tag it inserts and how its letter looks. */
     private enum QuickFormat {
@@ -93,8 +110,17 @@ public final class LoreTab extends EditorTab {
     /** The text field the markup buttons act on. */
     private enum Target { NAME, LORE }
 
+    /** How an edit changed the text; only typing and deleting join into one history step. */
+    private enum EditKind { INSERT, DELETE, OTHER }
+
+    /** The custom name and the lore as they were before a step. */
+    private record Snapshot(String name, String text) {
+    }
+
     private final ItemData.Lore original;
     private final String originalText;
+    private final Deque<Snapshot> undoSteps = new ArrayDeque<>();
+    private final Deque<Snapshot> redoSteps = new ArrayDeque<>();
     private String customName;
     private String text;
     private @Nullable ClickableWidget nameWidget;
@@ -105,6 +131,9 @@ public final class LoreTab extends EditorTab {
     private int selectionEnd;
     private @Nullable Target restoreTarget;
     private int restoreCursor;
+    private EditKind lastKind = EditKind.OTHER;
+    private @Nullable Target lastEdited;
+    private long lastEditMs;
 
     public LoreTab(EditorScreen screen, ItemPayload source, NBTManagerState.Hello hello) {
         super(screen, source, hello);
@@ -171,11 +200,35 @@ public final class LoreTab extends EditorTab {
         rebuild();
     }
 
+    @Override
+    public boolean keyPressed(KeyInput input) {
+        int modifiers = input.modifiers();
+        if ((modifiers & (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_SUPER)) == 0) {
+            return false;
+        }
+        boolean shift = (modifiers & GLFW.GLFW_MOD_SHIFT) != 0;
+        switch (input.key()) {
+            case GLFW.GLFW_KEY_Z -> {
+                if (shift) {
+                    step(redoSteps, undoSteps);
+                } else {
+                    step(undoSteps, redoSteps);
+                }
+            }
+            case GLFW.GLFW_KEY_Y -> step(redoSteps, undoSteps);
+            default -> {
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void buildNameRow(int rowTop) {
         label(left(), rowTop, Text.translatable("nbtmanager.lore.custom_name"));
         int fieldLeft = left() + LABEL_WIDTH;
         int fieldWidth = contentWidth() - LABEL_WIDTH;
         Consumer<String> onChange = value -> {
+            record(Target.NAME, value, true);
             customName = value;
             target = Target.NAME;
             screen.onChanged(true);
@@ -210,7 +263,7 @@ public final class LoreTab extends EditorTab {
         for (QuickFormat format : QuickFormat.values()) {
             MarkupFlag flag = format.flag;
             Runnable action = format == QuickFormat.GRADIENT ? this::openGradient
-                    : () -> applyNow(flag.open(), flag.close());
+                    : () -> applyFlagNow(flag);
             addQuickButton(x, rowTop, format.glyphText(), flag.label(), action);
             x += SMALL_BUTTON + GAP;
         }
@@ -235,6 +288,13 @@ public final class LoreTab extends EditorTab {
         return button;
     }
 
+    /** Applies a flag to the field edited last at once and shows the result. */
+    private void applyFlagNow(MarkupFlag flag) {
+        captureSelection();
+        applyFlag(flag);
+        rebuild();
+    }
+
     /** Inserts markup into the field edited last at once and shows the result. */
     private void applyNow(String open, @Nullable String close) {
         captureSelection();
@@ -251,6 +311,7 @@ public final class LoreTab extends EditorTab {
 
     private void buildLoreBox(int rowTop, int boxHeight) {
         Consumer<String> onChange = value -> {
+            record(Target.LORE, value, true);
             text = value;
             target = Target.LORE;
             screen.onChanged(true);
@@ -285,7 +346,7 @@ public final class LoreTab extends EditorTab {
                 .map(MarkupFlag::toEntry)
                 .toList();
         screen.open(parent -> new PickerScreen<>(parent, Text.translatable("nbtmanager.picker.flag"), entries,
-                flag -> wrap(flag.open(), flag.close()), null));
+                this::applyFlag, null));
     }
 
     private void openColors() {
@@ -336,6 +397,20 @@ public final class LoreTab extends EditorTab {
     }
 
     /**
+     * Applies a flag to the captured selection: a decoration the whole selection has is taken off it, a reset
+     * affects only the selection, and any other flag is inserted as a tag or a tag pair by {@link #wrap}.
+     */
+    private void applyFlag(MarkupFlag flag) {
+        MarkupEditor.Edit edit = MarkupEditor.apply(flag, currentText(), selectionStart, selectionEnd,
+                target == Target.LORE);
+        if (edit == null) {
+            wrap(flag.open(), flag.close());
+            return;
+        }
+        replaceWhole(edit.source(), edit.cursor());
+    }
+
+    /**
      * Inserts a tag at the captured cursor, or wraps the captured selection in a tag pair. A tag without a closing
      * tag goes after the selection instead.
      */
@@ -357,14 +432,89 @@ public final class LoreTab extends EditorTab {
         int safeStart = Math.min(start, current.length());
         int safeEnd = Math.min(Math.max(end, safeStart), current.length());
         String result = current.substring(0, safeStart) + inserted + current.substring(safeEnd);
+        replaceWhole(result, safeStart + inserted.length());
+    }
+
+    /** Sets the text of the captured field and asks for the cursor to be placed at {@code cursor}. */
+    private void replaceWhole(String result, int cursor) {
+        record(target, result, false);
         if (target == Target.NAME) {
             customName = result;
         } else {
             text = result;
         }
         restoreTarget = target;
-        restoreCursor = safeStart + inserted.length();
+        restoreCursor = cursor;
         screen.onChanged(true);
+    }
+
+    // ---------- History ----------
+
+    /** Saves the state before a change of a field as a history step, unless the change joins the last one. */
+    private void record(Target which, String next, boolean typed) {
+        String previous = which == Target.NAME ? customName : text;
+        if (next.equals(previous)) {
+            return;
+        }
+        EditKind kind = typed ? kindOf(next.length() - previous.length()) : EditKind.OTHER;
+        long now = Util.getMeasuringTimeMs();
+        boolean joins = kind != EditKind.OTHER && kind == lastKind && which == lastEdited
+                && now - lastEditMs <= JOIN_WINDOW_MS && !undoSteps.isEmpty();
+        if (!joins) {
+            push(undoSteps, new Snapshot(customName, text));
+        }
+        redoSteps.clear();
+        lastKind = kind;
+        lastEdited = which;
+        lastEditMs = now;
+    }
+
+    private static EditKind kindOf(int delta) {
+        if (delta >= 1 && delta <= MAX_TYPED_DELTA) {
+            return EditKind.INSERT;
+        }
+        return delta <= -1 && delta >= -MAX_TYPED_DELTA ? EditKind.DELETE : EditKind.OTHER;
+    }
+
+    private static void push(Deque<Snapshot> steps, Snapshot step) {
+        steps.addLast(step);
+        if (steps.size() > MAX_HISTORY) {
+            steps.removeFirst();
+        }
+    }
+
+    /** Moves one step from one stack to the other, shows that state and puts the cursor where it changed. */
+    private void step(Deque<Snapshot> from, Deque<Snapshot> to) {
+        Snapshot next = from.pollLast();
+        if (next == null) {
+            return;
+        }
+        push(to, new Snapshot(customName, text));
+        boolean loreChanged = !next.text().equals(text);
+        int cursor = loreChanged ? changeEnd(text, next.text()) : changeEnd(customName, next.name());
+        customName = next.name();
+        text = next.text();
+        target = loreChanged ? Target.LORE : Target.NAME;
+        restoreTarget = target;
+        restoreCursor = cursor;
+        lastKind = EditKind.OTHER;
+        screen.onChanged(true);
+        rebuild();
+    }
+
+    /** Returns where in {@code after} the difference from {@code before} ends. */
+    private static int changeEnd(String before, String after) {
+        int limit = Math.min(before.length(), after.length());
+        int prefix = 0;
+        while (prefix < limit && before.charAt(prefix) == after.charAt(prefix)) {
+            prefix++;
+        }
+        int suffix = 0;
+        while (suffix < limit - prefix
+                && before.charAt(before.length() - 1 - suffix) == after.charAt(after.length() - 1 - suffix)) {
+            suffix++;
+        }
+        return after.length() - suffix;
     }
 
     /** Splits the box into lines; an empty box has no lines, trailing blank lines are kept. */

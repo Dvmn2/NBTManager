@@ -10,6 +10,8 @@ Client mod that lets server administrators edit an item's name, lore, enchantmen
 - The Lore tab shows names and lore formatted by default: the tags are hidden and their effect (bold, colors, gradients and so on) is drawn right in the box, and you can type in it. The button right of Cancel switches to the view with the MiniMessage flags and back
 - Enchantments and attributes are picked from a searchable list with translated names
 - The Lore tab has quick buttons for bold, italic, underlined, strikethrough, obfuscated, gradient (opens a two-color gradient picker) and reset, and five buttons with your recent colors (each can be pinned in a settings screen). It also has buttons for markup: Flags inserts a tag (bold, gradient and others) at the cursor or around the selected text, Colors opens a color square with a hue map and inserts a color (or shadow color) tag, Symbols opens a table of Unicode symbols (by block or by name, arrow keys move the selection) that can be copied or inserted over the selection, Presets saves the selected text (or all of it) under a name and loads it back later
+- With text selected, the bold, italic, underlined, strikethrough and obfuscated buttons switch the style off again when the whole selection already has it (the text around keeps it), and the reset button resets only the selection and keeps the formatting of the text after it
+- Ctrl+Z undoes and Ctrl+Shift+Z (or Ctrl+Y) redoes a change of the name or the lore in the Lore tab, including changes made with the buttons; typing in a row counts as one step
 - Tooltip options are shown with readable, translated names
 - A preview of the edited item with its tooltip
 - Save applies all changes at once and closes the editor; Cancel (or Esc, twice if there are unsaved changes) discards them
@@ -80,6 +82,8 @@ All rights reserved.
 - Названия и описание — разметка MiniMessage, предпросмотр рисует сервер
 - Во вкладке «Описание» кнопки «Флаги», «Цвета» и «Пресеты» вставляют теги разметки в позицию курсора или вокруг выделенного текста и сохраняют и загружают пресеты
 - Вкладка «Описание» содержит название и одно многострочное поле для описания: каждая строка поля — одна строка описания, пустое поле убирает описание
+- Если выделен текст, кнопки жирного, курсива, подчёркивания, зачёркивания и скрытого текста снимают стиль, когда он уже есть у всего выделения (вокруг стиль остаётся), а кнопка сброса сбрасывает только выделение и сохраняет форматирование текста после него
+- Ctrl+Z отменяет, а Ctrl+Shift+Z (или Ctrl+Y) возвращает изменение названия или описания во вкладке «Описание», в том числе сделанное кнопками; набор текста подряд считается одним шагом
 - Предпросмотр изменённого предмета с подсказкой
 - «Сохранить» применяет все изменения и закрывает редактор; «Отмена» или Esc (дважды при несохранённых изменениях) отбрасывает их
 

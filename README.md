@@ -33,7 +33,7 @@ src/client/java/net/dvmn2/nbtmanager/client
 ├── state/                    NBTManagerState (hello, pending open request)
 ├── command/                  /nbtm tree
 └── gui/                      EditorScreen, PickerScreen, ColorPickerScreen, GradientScreen, RecentColorsScreen, SymbolsScreen,
-                              PresetMenuScreen, PresetSaveScreen, ColorSelector, HueSlider, ValueSlider, MarkupFlag, SelectionAccess, ItemPreview, RegistryIds, tab/*
+                              PresetMenuScreen, PresetSaveScreen, ColorSelector, HueSlider, ValueSlider, MarkupFlag, MarkupEditor, SelectionAccess, ItemPreview, RegistryIds, tab/*
 ```
 
 | Class                      | Responsibility                                                                                                                  |
@@ -162,6 +162,21 @@ stored by the game in `options.txt`, not here. No cache and no downloads.
   Hangul syllables are not indexed because they are generated from the code. The font may have no glyph for a code
   point, which is then drawn as a box; this is not detected. Insert replaces the captured selection like a preset
   does, and `<` and `\` are inserted as `\<` and `\\` because the server parses the text as MiniMessage.
+- With a selection, the bold, italic, underlined, strikethrough and obfuscated buttons (and the same entries of the
+  Flags list) work as switches: when every visible character of the selection already has the decoration,
+  `MarkupEditor` closes the tag in front of the selection, opens it again behind it and drops the tags of that
+  decoration inside it; otherwise the selection is wrapped as before. The reset button with a selection writes
+  `<reset>` in front of it, drops the tags inside it and opens again the tags that were open behind it, so the text
+  after the selection keeps its look (a gradient starts anew there). When no visible text follows the selection
+  nothing is opened again and the closing tags behind it are dropped, because they would show as text. Tags that
+  enclose nothing are removed afterwards. `MarkupView` records the consumed tags (`TagSpan`) and the source of the
+  tags still open to make this possible.
+- The Lore tab keeps one history for the custom name and the lore: at most 200 steps, kept while the editor is
+  open. Typed or deleted characters (one or two source characters per edit) in the same field join into one step
+  while the pause between them is at most one second; every other edit, including a button, is a step of its own.
+  `EditorScreen#keyPressed` offers keys to the active tab first, so Ctrl+Z (undo), Ctrl+Shift+Z and Ctrl+Y (redo;
+  Cmd on macOS) work whichever widget has focus. After a step the tab is rebuilt and the cursor is put where the
+  text changed.
 - A color is inserted as `<#rrggbb>` ... `</#rrggbb>`. Text has no transparency in Minecraft, so alpha exists only
   for the shadow color, inserted as `<shadow:#rrggbbaa>` ... `</shadow>`; check this form against the server's
   Adventure version when it is updated.

@@ -9,6 +9,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.widget.ButtonWidget;
 import net.minecraft.client.gui.widget.EditBoxWidget;
 import net.minecraft.client.gui.widget.TextFieldWidget;
+import net.minecraft.client.input.KeyInput;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
@@ -110,6 +111,16 @@ public abstract class EditorTab {
     /** Switches to the other view; called when the button of {@link #viewSwitchLabel()} is pressed. */
     public void switchView() {
         // A tab with a single view has nothing to switch.
+    }
+
+    /**
+     * Offers a key press to the tab before the focused widget sees it; used for shortcuts that work on the whole
+     * tab whichever widget has focus.
+     *
+     * @return true if the tab used the key
+     */
+    public boolean keyPressed(KeyInput input) {
+        return false;
     }
 
     /** Returns true if the draft differs from the item the editor was opened on. */

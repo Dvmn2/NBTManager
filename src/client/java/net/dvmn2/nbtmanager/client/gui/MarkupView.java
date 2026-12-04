@@ -79,6 +79,8 @@ final class MarkupView {
         private final float phase;
         private final int start;
         private int end = -1;
+        /** The tag as written in the source, so that it can be written again. */
+        private String source = "";
 
         Entry(Kind kind, String key, Decoration decoration, boolean enabled, int[] colors, boolean reversed,
               float phase, int start) {
@@ -99,8 +101,14 @@ final class MarkupView {
 
         /** The same tag opened again at {@code visible}. */
         Entry restartedAt(int visible) {
-            return new Entry(kind, key, decoration, enabled, colors, reversed, phase, visible);
+            Entry copy = new Entry(kind, key, decoration, enabled, colors, reversed, phase, visible);
+            copy.source = source;
+            return copy;
         }
+    }
+
+    /** A tag the reading consumed: where it lies in the source and the key it opens or closes. */
+    record TagSpan(int start, int end, String key) {
     }
 
     /** A tag read from the source: its name, arguments and the index just after its closing bracket. */
@@ -112,13 +120,18 @@ final class MarkupView {
     private final int[] from;
     private final int[] to;
     private final Style[] styles;
+    private final List<TagSpan> spans;
+    private final List<Entry> open;
 
-    private MarkupView(String source, String plain, int[] from, int[] to, Style[] styles) {
+    private MarkupView(String source, String plain, int[] from, int[] to, Style[] styles, List<TagSpan> spans,
+                       List<Entry> open) {
         this.source = source;
         this.plain = plain;
         this.from = from;
         this.to = to;
         this.styles = styles;
+        this.spans = spans;
+        this.open = open;
     }
 
     // ---------- Parsing ----------
@@ -136,6 +149,7 @@ final class MarkupView {
         List<Entry[]> active = new ArrayList<>();
         List<Entry> stack = new ArrayList<>();
         List<Entry> everything = new ArrayList<>();
+        List<TagSpan> spans = new ArrayList<>();
         Entry[] snapshot = new Entry[0];
         boolean stale = false;
         int i = 0;
@@ -150,6 +164,7 @@ final class MarkupView {
                 Tag tag = readTag(source, i);
                 if (tag != null && tag.closing()) {
                     if (close(tag, stack, everything, plain.length())) {
+                        spans.add(new TagSpan(i, tag.end(), keyOf(tag.name())));
                         stale = true;
                         i = tag.end();
                         continue;
@@ -162,6 +177,8 @@ final class MarkupView {
                 } else if (tag != null) {
                     Entry entry = open(tag, plain.length());
                     if (entry != null) {
+                        entry.source = source.substring(i, tag.end());
+                        spans.add(new TagSpan(i, tag.end(), entry.key));
                         applyOpen(entry, tag, stack, everything);
                         stale = true;
                         i = tag.end();
@@ -191,7 +208,8 @@ final class MarkupView {
         for (int k = 0; k < total; k++) {
             styles[k] = styleOf(active.get(k), k);
         }
-        return new MarkupView(source, plain.toString(), fromArray, toArray, styles);
+        return new MarkupView(source, plain.toString(), fromArray, toArray, styles, List.copyOf(spans),
+                List.copyOf(stack));
     }
 
     private static boolean isLineBreak(Tag tag) {
@@ -495,6 +513,21 @@ final class MarkupView {
         return plain;
     }
 
+    /** Returns the tags the reading consumed, in source order. */
+    List<TagSpan> tags() {
+        return spans;
+    }
+
+    /** Returns the tags still open at the end of the source as written, outermost first. */
+    List<String> openTags() {
+        return open.stream().map(entry -> entry.source).toList();
+    }
+
+    /** Returns the tags of one key (a decoration's name, for example {@code BOLD}) still open at the end. */
+    List<String> openTags(String key) {
+        return open.stream().filter(entry -> entry.key.equals(key)).map(entry -> entry.source).toList();
+    }
+
     /** Returns the style of a visible character. */
     Style style(int index) {
         return styles[index];
@@ -555,7 +588,7 @@ final class MarkupView {
     }
 
     /** Drops tags that enclose nothing, which deleting their text leaves behind. */
-    private static String withoutEmptyPairs(String text) {
+    static String withoutEmptyPairs(String text) {
         String current = text;
         String next = EMPTY_PAIR.matcher(current).replaceAll("");
         while (!next.equals(current)) {
