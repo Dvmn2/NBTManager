@@ -10,6 +10,7 @@ import net.dvmn2.nbtmanager.client.network.ResultPayload;
 import net.dvmn2.nbtmanager.client.network.SavePayload;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -39,6 +40,8 @@ public final class NBTManagerClient implements ClientModInitializer {
                 context.client().execute(() -> NBTManagerController.onPreview(payload)));
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> NBTManagerController.clear());
+        // The config is written on a worker thread; make sure the last write is on disk before the game exits.
+        ClientLifecycleEvents.CLIENT_STOPPING.register(client -> NBTManagerConfig.flush());
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) ->
                 NBTManagerCommands.register(dispatcher));
     }

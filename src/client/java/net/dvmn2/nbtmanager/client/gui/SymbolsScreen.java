@@ -64,6 +64,7 @@ public final class SymbolsScreen extends Screen {
     private final Screen parent;
     private final Consumer<String> onInsert;
     private @Nullable Catalog catalog;
+    private boolean catalogFailed;
     private int blockIndex;
     private String query = "";
     private int[] shown = new int[0];
@@ -102,6 +103,15 @@ public final class SymbolsScreen extends Screen {
         sideLeft = gridLeft + COLUMNS * CELL + MARGIN;
         rowsPerPage = Math.max(1, Math.min(MAX_ROWS, (height - GRID_TOP - FOOTER_BUTTON_OFFSET - ROW_GAP) / CELL));
 
+        addTopControls();
+        addFooterControls();
+        if (catalog == null) {
+            startCatalogLoad();
+        }
+        refresh();
+    }
+
+    private void addTopControls() {
         blockButton = addDrawableChild(ButtonWidget.builder(Text.empty(), pressed -> openBlocks())
                 .dimensions(gridLeft, CONTROL_TOP, COLUMNS * CELL, CONTROL_HEIGHT)
                 .build());
@@ -118,7 +128,10 @@ public final class SymbolsScreen extends Screen {
         });
         addDrawableChild(search);
         searchField = search;
+        setInitialFocus(search);
+    }
 
+    private void addFooterControls() {
         int footerTop = height - FOOTER_BUTTON_OFFSET;
         previous = addDrawableChild(ButtonWidget.builder(Text.literal("<"), pressed -> turnPage(-1))
                 .dimensions(gridLeft, footerTop, SMALL_BUTTON, CONTROL_HEIGHT).build());
@@ -135,16 +148,20 @@ public final class SymbolsScreen extends Screen {
                         SIDE_WIDTH - halfWidth - ROW_GAP, CONTROL_HEIGHT).build());
         addDrawableChild(ButtonWidget.builder(Text.translatable("nbtmanager.button.cancel"), pressed -> close())
                 .dimensions(sideLeft, footerTop, SIDE_WIDTH, CONTROL_HEIGHT).build());
+    }
 
-        setInitialFocus(search);
-        if (catalog == null) {
-            SymbolCatalog.load().thenAccept(loaded -> {
-                if (client != null) {
-                    client.execute(() -> onCatalog(loaded));
-                }
-            });
-        }
-        refresh();
+    private void startCatalogLoad() {
+        catalogFailed = false;
+        SymbolCatalog.load().whenComplete((loaded, failure) -> {
+            if (client == null) {
+                return;
+            }
+            if (failure == null) {
+                client.execute(() -> onCatalog(loaded));
+            } else {
+                client.execute(this::onCatalogFailed);
+            }
+        });
     }
 
     @Override
@@ -206,6 +223,11 @@ public final class SymbolsScreen extends Screen {
         refresh();
     }
 
+    private void onCatalogFailed() {
+        catalogFailed = true;
+        refresh();
+    }
+
     /** Recomputes the shown symbols for the current block or query, and rebuilds the page. */
     private void refresh() {
         Catalog loaded = catalog;
@@ -228,7 +250,7 @@ public final class SymbolsScreen extends Screen {
             cellWidth[i] = textRenderer.getWidth(cellText[i]);
         }
         blockButton.setMessage(loaded == null
-                ? Text.translatable("nbtmanager.symbols.loading")
+                ? Text.translatable(catalogFailed ? "nbtmanager.symbols.failed" : "nbtmanager.symbols.loading")
                 : Text.translatable("nbtmanager.symbols.block", loaded.blocks().get(blockIndex).label()));
         blockButton.active = loaded != null && query.isBlank();
         previous.active = page > 0;

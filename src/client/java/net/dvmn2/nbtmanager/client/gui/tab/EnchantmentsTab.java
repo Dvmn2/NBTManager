@@ -163,7 +163,7 @@ public final class EnchantmentsTab extends EditorTab {
         return List.copyOf(entries);
     }
 
-    private String validate(List<Draft> drafts) {
+    private @Nullable String validate(List<Draft> drafts) {
         Set<String> seen = new HashSet<>();
         for (Draft draft : drafts) {
             Identifier id = RegistryIds.parse(draft.key);

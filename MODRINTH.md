@@ -14,7 +14,8 @@ Client mod that lets server administrators edit an item's name, lore, enchantmen
 - Ctrl+Z undoes and Ctrl+Shift+Z (or Ctrl+Y) redoes a change of the name or the lore in the Lore tab, including changes made with the buttons; typing in a row counts as one step
 - Tooltip options are shown with readable, translated names
 - A preview of the edited item with its tooltip
-- Save applies all changes at once and closes the editor; Cancel (or Esc, twice if there are unsaved changes) discards them
+- Save applies all changes at once and closes the editor; Cancel or Esc (pressed twice if there are unsaved changes) discards them
+- When the server rejects a value, the reason is shown in your language
 
 ## Requirements
 - Minecraft 1.21.11, Fabric Loader, Fabric API
@@ -49,7 +50,7 @@ File: `config/nbtmanager.json`
   "pinnedColors": [false, false, false, false, false]
 }
 ```
-The `modifier` key used by versions before 1.1.0 is ignored and removed the next time the file is saved.
+The `modifier` key used by versions before 1.1.0 is ignored and removed the next time the file is saved. If the file is damaged, the mod keeps a copy as `nbtmanager.json.broken` and starts with the defaults.
 
 ## Controls
 | Default key | Action |
@@ -67,7 +68,8 @@ The mod sends the editor's requests only to the server you are playing on and on
 - **Nothing happens on the key:** you need the server plugin, the permission to edit items, creative mode and an item under the cursor in your own inventory (not on the Search tab). Check `/nbtm status` and the key in Controls.
 - **The key works in other mods but not here, or the editor never opens next to NBTEditor:** NBTEditor swallows Space, Shift+Space, Ctrl+Space and Delete over an item. Bind NBTManager to another key.
 - **"The item changed":** the item changed after the editor opened; close the editor and open it again.
-- **Save is rejected with a reason:** the server refused a value, for example an unknown enchantment or a level above the server limit.
+- **Save is rejected with a reason:** the server refused a value, for example an unknown enchantment or a level above the server limit. The reason is shown in your language.
+- **A tag such as `<click:...>` is shown as text:** the server does not allow it; its administrator controls which tags are understood.
 
 ## License
 All rights reserved.
@@ -80,22 +82,62 @@ All rights reserved.
 - В творческом режиме наведите курсор на предмет в инвентаре и нажмите Enter (клавишу можно сменить в настройках управления)
 - Вкладки: общее, описание, зачарования, атрибуты, подсказка и записи данных
 - Названия и описание — разметка MiniMessage, предпросмотр рисует сервер
-- Во вкладке «Описание» кнопки «Флаги», «Цвета» и «Пресеты» вставляют теги разметки в позицию курсора или вокруг выделенного текста и сохраняют и загружают пресеты
-- Вкладка «Описание» содержит название и одно многострочное поле для описания: каждая строка поля — одна строка описания, пустое поле убирает описание
+- Вкладка «Описание» содержит название и одно многострочное поле для описания: Enter начинает новую строку, тег вроде `<red>` действует на следующих строках, пока его не закроют, пустое поле убирает описание
+- По умолчанию название и описание показаны отформатированными: теги скрыты, а их действие (жирный, цвета, градиенты и так далее) видно прямо в поле, и в нём можно печатать. Кнопка справа от «Отмена» переключает вид с флагами MiniMessage и обратно
+- Зачарования и атрибуты выбираются из списка с поиском и переведёнными названиями
+- Быстрые кнопки для жирного, курсива, подчёркивания, зачёркивания, скрытого текста, градиента (открывает выбор двух цветов) и сброса, а также пять кнопок с недавними цветами (каждый можно закрепить на экране настроек). Кнопки «Флаги» вставляют тег в позицию курсора или вокруг выделения, «Цвета» открывают квадрат цвета с полосой оттенков и вставляют тег цвета (или цвета тени), «Символы» открывают таблицу символов Unicode (по блокам или по названию, стрелки двигают выделение), которые можно скопировать или вставить поверх выделения, «Пресеты» сохраняют выделенный текст (или весь) под именем и загружают позже
 - Если выделен текст, кнопки жирного, курсива, подчёркивания, зачёркивания и скрытого текста снимают стиль, когда он уже есть у всего выделения (вокруг стиль остаётся), а кнопка сброса сбрасывает только выделение и сохраняет форматирование текста после него
 - Ctrl+Z отменяет, а Ctrl+Shift+Z (или Ctrl+Y) возвращает изменение названия или описания во вкладке «Описание», в том числе сделанное кнопками; набор текста подряд считается одним шагом
+- Параметры подсказки показаны читаемыми переведёнными названиями
 - Предпросмотр изменённого предмета с подсказкой
 - «Сохранить» применяет все изменения и закрывает редактор; «Отмена» или Esc (дважды при несохранённых изменениях) отбрасывает их
+- Если сервер отклонил значение, причина показывается на вашем языке
 
 ### Требования
 - Minecraft 1.21.11, Fabric Loader, Fabric API
-- На сервере нужен плагин NBTManagerPlugin и право редактировать предметы; редактирование работает только в творческом режиме. На других серверах мод ничего не делает.
+- На сервере нужен плагин NBTManagerPlugin и право редактировать предметы; редактирование работает только в творческом режиме. На других серверах мод ничего не делает, а сочетание клавиш остаётся игре.
 
 ### Установка
-Установите Fabric Loader для Minecraft 1.21.11 и поместите `NBTManager-<версия>.jar` и Fabric API в папку `mods`.
+1. Установите Fabric Loader для Minecraft 1.21.11.
+2. Поместите `NBTManager-<версия>.jar` и Fabric API в папку `mods`.
 
 ### Команды
-`/nbtm off` и `/nbtm on` выключают и включают мод, `/nbtm status` показывает состояние. Настройки лежат в `config/nbtmanager.json` (`enabled`, `presets`, `recentColors`, `pinnedColors`). Редактор не открывается на вкладке «Поиск». Клавиша по умолчанию Enter; не назначайте на Пробел и Delete: их перехватывает NBTEditor.
+| Команда | Описание |
+|---|---|
+| `/nbtm off` | Сразу выключить мод; нажатия клавиш больше не перехватываются |
+| `/nbtm on` | Включить мод снова |
+| `/nbtm status` | Показать, включён ли мод |
+
+### Настройка
+Файл: `config/nbtmanager.json`
+
+| Ключ | Тип | По умолчанию | Диапазон | Описание |
+|---|---|---|---|---|
+| `enabled` | да/нет | `true` | `true`, `false` | Главный выключатель; его же меняют `/nbtm on` и `/nbtm off` |
+| `presets` | список | пусто | до 64 записей | Сохранённые пресеты текста описания: `name` (до 32 символов) и `text` (до 4096); управляются в редакторе |
+| `recentColors` | список чисел | пять `-1` | пять цветов `0`..`16777215`, `-1` — пусто | Недавние цвета вкладки «Описание» десятичным `0xRRGGBB`; управляются в редакторе |
+| `pinnedColors` | список да/нет | пять `false` | пять флагов | Закреплённая ячейка недавнего цвета сохраняет цвет; управляется в редакторе |
+
+Ключ `modifier` версий до 1.1.0 игнорируется и удаляется при следующем сохранении файла. Если файл повреждён, мод сохраняет копию как `nbtmanager.json.broken` и запускается с настройками по умолчанию.
+
+### Управление
+| Клавиша по умолчанию | Действие |
+|---|---|
+| `Enter` | Открыть редактор для предмета под курсором в творческом инвентаре (окно, открываемое клавишей инвентаря в творческом режиме) |
+
+Клавишу можно сменить в «Настройки → Управление», категория NBTManager. Она работает только на ячейках вашего инвентаря и не работает на вкладке «Поиск». Зажатые модификаторы игнорируются, как у любой другой привязки.
+
+**NBTEditor:** он использует Пробел (в том числе с Shift или Ctrl) и Delete в том же окне, поэтому не назначайте NBTManager на эти клавиши.
 
 ### Безопасность
-Мод отправляет запросы только на ваш сервер и только после нажатия сочетания клавиш, ничего не скачивает. Права и значения повторно проверяет сервер. `/nbtm off` отключает мод в любой момент.
+Мод отправляет запросы редактора только на сервер, на котором вы играете, и только после нажатия сочетания клавиш. Он ничего не скачивает и не меняет файлы вне собственного конфига. Сервер повторно проверяет ваши права и каждое значение, поэтому мод не может дать вам лишних прав. `/nbtm off` отключает его в любой момент.
+
+### Решение проблем
+- **Ничего не происходит по клавише:** нужны серверный плагин, право редактировать предметы, творческий режим и предмет под курсором в вашем инвентаре (не на вкладке «Поиск»). Проверьте `/nbtm status` и клавишу в настройках управления.
+- **Клавиша работает в других модах, но не здесь, или редактор не открывается рядом с NBTEditor:** NBTEditor перехватывает Пробел, Shift+Пробел, Ctrl+Пробел и Delete над предметом. Назначьте NBTManager другую клавишу.
+- **«Предмет изменился»:** предмет изменился после открытия редактора; закройте его и откройте заново.
+- **Сохранение отклонено с причиной:** сервер не принял значение, например неизвестное зачарование или уровень выше лимита сервера. Причина показывается на вашем языке.
+- **Тег вроде `<click:...>` виден как текст:** сервер его не разрешает; набор понимаемых тегов задаёт администратор сервера.
+
+### Лицензия
+Все права защищены.

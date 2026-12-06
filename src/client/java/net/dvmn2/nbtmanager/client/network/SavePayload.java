@@ -44,7 +44,8 @@ public record SavePayload(int protocol, int slot, long fingerprint, int sectionM
         try {
             CODEC.encode(probe, this);
             return probe.readableBytes();
-        } catch (IllegalArgumentException ex) {
+        } catch (RuntimeException ex) {
+            // A collection or a string above a protocol limit (IllegalArgumentException, EncoderException).
             return -1;
         } finally {
             probe.release();

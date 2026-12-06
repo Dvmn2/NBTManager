@@ -1,8 +1,10 @@
 package net.dvmn2.nbtmanager.client.gui;
 
 import net.minecraft.text.Style;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -13,11 +15,13 @@ import java.util.regex.Pattern;
  * visible character and where each visible character lives in the source.
  *
  * <p>Only tags that change how text looks are understood: decorations, colors, {@code gradient}, {@code rainbow},
- * {@code transition} and {@code reset}. {@code click}, {@code hover}, {@code insertion}, {@code font} and
- * {@code shadow} are hidden without any effect, and {@code br} is a line break. Everything else, including a tag
- * that is malformed or closed without being opened, stays visible as the characters it is made of, which is also
- * what the server does with it. The server's rendering stays authoritative: this class is only the editor's
- * approximation of it, and gradient phases are ignored.
+ * {@code transition} and {@code reset}. {@code font} and {@code shadow} are hidden without any effect, and
+ * {@code br} is a line break. Everything else, including a tag that is malformed or closed without being opened,
+ * stays visible as the characters it is made of, which is also what the server does with it. That includes
+ * {@code click}, {@code hover} and {@code insertion}: the server leaves them as plain text unless its configuration
+ * allows them, so a server that does allow them shows more in its own preview than this view hides. The server's
+ * rendering stays authoritative: this class is only the editor's approximation of it, and gradient phases are
+ * ignored.
  *
  * <p>Immutable; client thread only. Positions are UTF-16 indices.
  */
@@ -143,73 +147,109 @@ final class MarkupView {
      * @param multiline whether a line break tag is shown as a line break; otherwise it stays visible
      */
     static MarkupView parse(String source, boolean multiline) {
-        StringBuilder plain = new StringBuilder();
-        List<Integer> froms = new ArrayList<>();
-        List<Integer> tos = new ArrayList<>();
-        List<Entry[]> active = new ArrayList<>();
-        List<Entry> stack = new ArrayList<>();
-        List<Entry> everything = new ArrayList<>();
-        List<TagSpan> spans = new ArrayList<>();
-        Entry[] snapshot = new Entry[0];
-        boolean stale = false;
+        Reading reading = new Reading();
         int i = 0;
         while (i < source.length()) {
             char c = source.charAt(i);
-            int next = i + 1;
-            char shown = c;
             if (c == '\\' && i + 1 < source.length() && isEscapable(source.charAt(i + 1))) {
-                shown = source.charAt(i + 1);
-                next = i + 2;
-            } else if (c == '<') {
+                reading.show(source.charAt(i + 1), i, i + 2);
+                i += 2;
+                continue;
+            }
+            if (c == '<') {
                 Tag tag = readTag(source, i);
-                if (tag != null && tag.closing()) {
-                    if (close(tag, stack, everything, plain.length())) {
-                        spans.add(new TagSpan(i, tag.end(), keyOf(tag.name())));
-                        stale = true;
-                        i = tag.end();
+                if (tag != null) {
+                    int end = reading.takeTag(source, i, tag);
+                    if (end >= 0) {
+                        i = end;
                         continue;
                     }
-                } else if (tag != null && isLineBreak(tag)) {
-                    if (multiline) {
-                        shown = '\n';
-                        next = tag.end();
-                    }
-                } else if (tag != null) {
-                    Entry entry = open(tag, plain.length());
-                    if (entry != null) {
-                        entry.source = source.substring(i, tag.end());
-                        spans.add(new TagSpan(i, tag.end(), entry.key));
-                        applyOpen(entry, tag, stack, everything);
-                        stale = true;
+                    if (multiline && !tag.closing() && isLineBreak(tag)) {
+                        reading.show('\n', i, tag.end());
                         i = tag.end();
                         continue;
                     }
                 }
             }
+            reading.show(c, i, i + 1);
+            i++;
+        }
+        return reading.finish(source);
+    }
+
+    /** The state of one {@link #parse} run. */
+    private static final class Reading {
+
+        private static final int INITIAL_CAPACITY = 32;
+
+        private final StringBuilder plain = new StringBuilder();
+        private final List<Entry[]> active = new ArrayList<>();
+        private final List<Entry> stack = new ArrayList<>();
+        private final List<Entry> everything = new ArrayList<>();
+        private final List<TagSpan> spans = new ArrayList<>();
+        private int[] froms = new int[INITIAL_CAPACITY];
+        private int[] tos = new int[INITIAL_CAPACITY];
+        private Entry[] snapshot = new Entry[0];
+        private boolean stale;
+
+        /**
+         * Consumes the tag as markup if it closes or opens a tag this class understands.
+         *
+         * @return the index after the tag, or -1 when the tag stays visible as text
+         */
+        int takeTag(String source, int start, Tag tag) {
+            if (tag.closing()) {
+                if (!close(tag, stack, everything, plain.length())) {
+                    return -1;
+                }
+                spans.add(new TagSpan(start, tag.end(), keyOf(tag.name())));
+            } else {
+                if (isLineBreak(tag)) {
+                    return -1;
+                }
+                Entry entry = open(tag, plain.length());
+                if (entry == null) {
+                    return -1;
+                }
+                entry.source = source.substring(start, tag.end());
+                spans.add(new TagSpan(start, tag.end(), entry.key));
+                applyOpen(entry, tag, stack, everything);
+            }
+            stale = true;
+            return tag.end();
+        }
+
+        /** Appends one visible character that came from {@code source[from, to)}. */
+        void show(char shown, int from, int to) {
             if (stale) {
                 snapshot = stack.toArray(new Entry[0]);
                 stale = false;
             }
-            plain.append(shown);
-            froms.add(i);
-            tos.add(next);
-            active.add(snapshot);
-            i = next;
-        }
-        int total = plain.length();
-        for (Entry entry : everything) {
-            if (entry.end < 0) {
-                entry.end = total;
+            int index = plain.length();
+            if (index == froms.length) {
+                froms = Arrays.copyOf(froms, index * 2);
+                tos = Arrays.copyOf(tos, index * 2);
             }
+            plain.append(shown);
+            froms[index] = from;
+            tos[index] = to;
+            active.add(snapshot);
         }
-        int[] fromArray = froms.stream().mapToInt(Integer::intValue).toArray();
-        int[] toArray = tos.stream().mapToInt(Integer::intValue).toArray();
-        Style[] styles = new Style[total];
-        for (int k = 0; k < total; k++) {
-            styles[k] = styleOf(active.get(k), k);
+
+        MarkupView finish(String source) {
+            int total = plain.length();
+            for (Entry entry : everything) {
+                if (entry.end < 0) {
+                    entry.end = total;
+                }
+            }
+            Style[] styles = new Style[total];
+            for (int k = 0; k < total; k++) {
+                styles[k] = styleOf(active.get(k), k);
+            }
+            return new MarkupView(source, plain.toString(), Arrays.copyOf(froms, total), Arrays.copyOf(tos, total),
+                    styles, List.copyOf(spans), List.copyOf(stack));
         }
-        return new MarkupView(source, plain.toString(), fromArray, toArray, styles, List.copyOf(spans),
-                List.copyOf(stack));
     }
 
     private static boolean isLineBreak(Tag tag) {
@@ -262,15 +302,22 @@ final class MarkupView {
                 part.setLength(0);
             } else if (c == '>') {
                 parts.add(part.toString());
-                String name = parts.get(0).toLowerCase(Locale.ROOT);
-                return name.isEmpty() || !isNameValid(name) ? null
-                        : new Tag(name, List.copyOf(parts.subList(1, parts.size())), closing, negated, i + 1);
+                return finishTag(parts, closing, negated, i + 1);
             } else {
                 part.append(c);
             }
             i++;
         }
         return null;
+    }
+
+    /** Builds the tag from its colon-separated parts, or returns null when it has no valid name. */
+    private static @Nullable Tag finishTag(List<String> parts, boolean closing, boolean negated, int end) {
+        String name = parts.get(0).toLowerCase(Locale.ROOT);
+        if (name.isEmpty() || !isNameValid(name)) {
+            return null;
+        }
+        return new Tag(name, List.copyOf(parts.subList(1, parts.size())), closing, negated, end);
     }
 
     private static boolean isNameValid(String name) {
@@ -349,7 +396,7 @@ final class MarkupView {
             case "transition" -> palette(Kind.TRANSITION, name, tag, visible);
             case "rainbow" -> rainbow(tag, visible);
             case "reset" -> tag.args().isEmpty() ? hidden(name, visible) : null;
-            case "font", "shadow", "click", "hover", "insertion" -> hidden(name, visible);
+            case "font", "shadow" -> hidden(name, visible);
             default -> null;
         };
     }
@@ -456,7 +503,7 @@ final class MarkupView {
                     }
                 }
                 case HIDDEN -> {
-                    // Tags such as click or hover do not change how the text looks.
+                    // Tags such as font or shadow do not change how the text looks here.
                 }
             }
         }

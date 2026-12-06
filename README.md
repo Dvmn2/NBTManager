@@ -6,7 +6,7 @@ sends the edits to the server. Type: Fabric client mod. Companion server plugin:
 ## Requirements
 
 - Minecraft 1.21.11, Java 21, Fabric Loader 0.18.4 or newer, Fabric API 0.141.3+1.21.11 or newer
-- Server plugin `NBTManagerPlugin` 2.1.0 (the mod does nothing on servers without it)
+- Server plugin `NBTManagerPlugin` 3.0.0 (the mod does nothing on servers without it)
 
 ## Build and run
 
@@ -29,11 +29,12 @@ src/client/java/net/dvmn2/nbtmanager/client
 ├── mixin/                    HandledScreenMixin, CreativeSlotAccessor, EditBoxWidgetAccessor, EditBoxAccessor,
 │                             TextFieldWidgetAccessor
 ├── preset/                   PresetStore, RecentColorStore
-├── network/                  payload records, ItemData, NBTManagerProtocol
+├── network/                  payload records, ItemData, EditResult, EditProblem, NBTManagerProtocol
 ├── state/                    NBTManagerState (hello, pending open request)
 ├── command/                  /nbtm tree
 └── gui/                      EditorScreen, PickerScreen, ColorPickerScreen, GradientScreen, RecentColorsScreen, SymbolsScreen,
-                              PresetMenuScreen, PresetSaveScreen, ColorSelector, HueSlider, ValueSlider, MarkupFlag, MarkupEditor, SelectionAccess, ItemPreview, RegistryIds, tab/*
+                              PresetMenuScreen, PresetSaveScreen, ColorSelector, ColorSquareWidget, Hsv, HueSlider, ValueSlider,
+                              RichTextBox, MarkupView, MarkupFlag, MarkupEditor, SelectionAccess, ItemPreview, RegistryIds, tab/*
 ```
 
 | Class                      | Responsibility                                                                                                                  |
@@ -44,6 +45,9 @@ src/client/java/net/dvmn2/nbtmanager/client
 | `NBTManagerController`     | decides whether a key press opens the editor; opens `EditorScreen` when the item arrives                                        |
 | `EditorScreen`             | tabs, Save/Cancel, preview, unsaved-changes guard                                                                               |
 | `EditorTab` and subclasses | one editor page each: draft, paged rows, lenient `merge`, strict `validate`                                                     |
+| `RichTextBox` | the multi-line box of the Lore tab: draws the formatted reading (`MarkupView`) of the source, edits the visible text and maps every edit back to the source |
+| `MarkupView` | reads MiniMessage source into the visible text, the style of every visible character and the position of each one in the source; understands colors, decorations, `gradient`, `rainbow`, `transition`, `reset`, `br`, and hides `font` and `shadow` |
+| `EditProblem` | the reason of a rejected save; the id comes from the server, the text is translated here (`nbtmanager.problem.<name>`) |
 | `PickerScreen`             | paged, searchable list of entries (enchantments, attributes, markup flags, presets) shown over the editor; optional delete       |
 | `ColorPickerScreen`        | saturation/value square, hue slider drawn over the hue map, alpha slider and a hex field; returns a text or shadow color as a MiniMessage tag pair |
 | `GradientScreen`           | two color choices (`ColorSelector` each, with recent color buttons) and a gradient bar between them; returns a `<gradient>` tag pair |
@@ -59,8 +63,8 @@ src/client/java/net/dvmn2/nbtmanager/client
 
 Threading: everything runs on the client thread. Receivers move to it with `context.client().execute(...)`.
 
-Lifecycle: the entry point registers payload types, receivers, the disconnect hook and the commands. `NBTManagerState`
-is cleared on disconnect.
+Lifecycle: the entry point registers payload types, receivers, the disconnect hook, the commands and a stop hook that
+waits for the last config write. `NBTManagerState` is cleared on disconnect.
 
 ## Public API
 
@@ -68,17 +72,17 @@ None.
 
 ## Protocol
 
-Protocol version 4; the format of each message is in the Javadoc of the payload class.
+Protocol version 5; the format of each message is in the Javadoc of the payload class.
 
 | Channel                  | Direction | Protocol | Class                    |
 |--------------------------|-----------|----------|--------------------------|
-| `dvmn2:nbtm_hello`       | S2C       | 4        | `HelloPayload`           |
-| `dvmn2:nbtm_open`        | C2S       | 4        | `OpenPayload`            |
-| `dvmn2:nbtm_item`        | S2C       | 4        | `ItemPayload`            |
-| `dvmn2:nbtm_save`        | C2S       | 4        | `SavePayload`            |
-| `dvmn2:nbtm_result`      | S2C       | 4        | `ResultPayload`          |
-| `dvmn2:nbtm_preview_req` | C2S       | 4        | `PreviewRequestPayload`  |
-| `dvmn2:nbtm_preview_res` | S2C       | 4        | `PreviewResponsePayload` |
+| `dvmn2:nbtm_hello`       | S2C       | 5        | `HelloPayload`           |
+| `dvmn2:nbtm_open`        | C2S       | 5        | `OpenPayload`            |
+| `dvmn2:nbtm_item`        | S2C       | 5        | `ItemPayload`            |
+| `dvmn2:nbtm_save`        | C2S       | 5        | `SavePayload`            |
+| `dvmn2:nbtm_result`      | S2C       | 5        | `ResultPayload`          |
+| `dvmn2:nbtm_preview_req` | C2S       | 5        | `PreviewRequestPayload`  |
+| `dvmn2:nbtm_preview_res` | S2C       | 5        | `PreviewResponsePayload` |
 
 A message with another protocol number, or a malformed one, is drained and ignored; it never disconnects the client.
 Server-bound payloads only implement encoding and client-bound payloads only decoding; the unused half of each codec
@@ -86,7 +90,7 @@ throws, because the game never calls it.
 
 ## Data and files
 
-`config/nbtmanager.json` (written atomically):
+`config/nbtmanager.json` (written atomically, on a worker thread; the game waits for the last write when it exits):
 
 ```json
 {
@@ -106,13 +110,17 @@ up to 4096 characters. On load, entries that break these rules are dropped.
 `pinnedColors` has one flag per slot. A pinned slot keeps its color and is skipped when a new color is remembered.
 On load, the lists are cut or padded to five entries, invalid colors become `-1` and a pin on an empty slot is dropped.
 
-The `modifier` key of versions before 1.1.0 is ignored when reading and dropped on the next write. The key itself is
+A file that cannot be parsed is copied to `config/nbtmanager.json.broken` before the defaults are used, so the next write
+does not destroy it. The `modifier` key of versions before 1.1.0 is ignored when reading and dropped on the next write. The key itself is
 stored by the game in `options.txt`, not here. No cache and no downloads.
 
 ## Conventions and constraints
 
 - The mixin is used because Fabric's screen keyboard event does not expose the hovered slot and its handler signature
   changed with `KeyInput` in 1.21.9. The injector is a few lines and calls the controller.
+- The injector catches any failure, logs it once and switches the key hook off until the game restarts, because it runs
+  for every key press in every container screen. The numbers of a `hello` message are brought into the ranges the editor
+  can use before they are stored.
 - The shortcut is a rebindable Controls key binding, default Enter, matched like every vanilla key binding: held
   modifiers are ignored. It is not Space because NBTEditor consumes Space with any modifier (Space, Shift+Space,
   Ctrl+Space) at the head of `CreativeInventoryScreen#keyPressed`, before the injector here runs, so no Space
@@ -142,6 +150,12 @@ stored by the game in `options.txt`, not here. No cache and no downloads.
 - The server joins the lore lines with `<br>`, parses them once and splits the result at the line breaks, so a tag
   opened on one line stays active on the next ones. The lore is previewed as one block (preview kind 3); the server
   answers with a JSON array holding one component per stored lore line, so the preview shows what will be stored.
+- Cancel behaves like Esc: with unsaved changes the first press only shows a warning. A rejected save shows the reason
+  the server gave; the server sends a reason id and its values (`EditProblem`), and the text is translated here, so it is
+  in the player's own language.
+- The formatted view hides only the tags `font` and `shadow`. `click`, `hover` and `insertion` are shown as text, because
+  the server leaves them as text unless its `settings.allowed-tags` allows them; the server's preview is authoritative.
+- A persistent data value is limited to 1024 bytes (checked in bytes, the field takes 1024 characters).
 - Enchantment and attribute fields have a `...` button that opens `PickerScreen`. The editor keeps its drafts
   and rebuilds itself from them when the picker returns.
 - Right of the Lore caption are seven square quick buttons (bold, italic, underlined, strikethrough, obfuscated,
@@ -158,7 +172,8 @@ stored by the game in `options.txt`, not here. No cache and no downloads.
   become spaces.
 - `SymbolsScreen` lists the code points of the running JVM's Unicode data, without controls, format characters,
   separators, surrogates, private use and unassigned ones, grouped by Unicode block. `SymbolCatalog` builds the
-  blocks and the lower-case names once on a worker thread and shares the immutable result; names of ideographs and
+  blocks and the lower-case names once on a worker thread and shares the immutable result (a failed build is logged and
+  tried again the next time the screen opens); names of ideographs and
   Hangul syllables are not indexed because they are generated from the code. The font may have no glyph for a code
   point, which is then drawn as a box; this is not detected. Insert replaces the captured selection like a preset
   does, and `<` and `\` are inserted as `\<` and `\\` because the server parses the text as MiniMessage.
@@ -190,6 +205,12 @@ stored by the game in `options.txt`, not here. No cache and no downloads.
 - The save message is checked against 30000 bytes before sending, because an oversized custom payload would be rejected
   by the game.
 - Persistent data edits send changed entries plus explicitly removed keys, never "everything".
+
+## Tests
+
+There are no automated tests in this project. The logic worth testing (`MarkupView`, `MarkupEditor`) depends on
+Minecraft's `Style` class and needs a Loom test source set that sees the client classes; that setup is not part of this
+project yet. The plugin has unit tests for the server side of the same ideas.
 
 ## License
 

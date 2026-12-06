@@ -1,5 +1,8 @@
 package net.dvmn2.nbtmanager.client.gui;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -44,17 +47,35 @@ final class SymbolCatalog {
     private static final String IDEOGRAPH_MARK = "IDEOGRAPH";
     private static final String HANGUL_PREFIX = "HANGUL SYLLABLE";
 
+    private static final Logger LOGGER = LoggerFactory.getLogger("nbtmanager");
+
     private static CompletableFuture<Catalog> future;
 
     private SymbolCatalog() {
     }
 
-    /** Starts building the catalog if that has not happened yet and returns the shared future. */
+    /**
+     * Starts building the catalog if that has not happened yet and returns the shared future. A build that failed is
+     * forgotten, so the next call tries again.
+     */
     static synchronized CompletableFuture<Catalog> load() {
         if (future == null) {
-            future = CompletableFuture.supplyAsync(SymbolCatalog::build);
+            CompletableFuture<Catalog> started = CompletableFuture.supplyAsync(SymbolCatalog::build);
+            started.whenComplete((catalog, failure) -> {
+                if (failure != null) {
+                    forget(started, failure);
+                }
+            });
+            future = started;
         }
         return future;
+    }
+
+    private static synchronized void forget(CompletableFuture<Catalog> failed, Throwable failure) {
+        LOGGER.warn("Could not build the symbol catalog", failure);
+        if (future == failed) {
+            future = null;
+        }
     }
 
     /** Returns the code point as a string. */

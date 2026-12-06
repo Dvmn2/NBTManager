@@ -25,6 +25,15 @@ public enum Tab {
         return "nbtmanager.tab." + name;
     }
 
+    /** Returns the mask with the bit of every tab. */
+    public static int getAllMask() {
+        int mask = 0;
+        for (Tab tab : values()) {
+            mask |= tab.getMask();
+        }
+        return mask;
+    }
+
     /** Returns true if this tab's bit is set in the mask. */
     public boolean isIn(int mask) {
         return (mask & getMask()) != 0;

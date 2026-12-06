@@ -18,8 +18,8 @@ public final class TooltipTab extends EditorTab {
 
     private static final String FLAG_KEY_PREFIX = "nbtmanager.flag.";
 
-    private boolean hideTooltip;
     private final Set<String> enabled;
+    private boolean hideTooltip;
 
     public TooltipTab(EditorScreen screen, ItemPayload source, NBTManagerState.Hello hello) {
         super(screen, source, hello);

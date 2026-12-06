@@ -30,14 +30,21 @@ public abstract class HandledScreenMixin {
             at = @At("HEAD"),
             cancellable = true)
     private void nbtmanager$onKeyPressed(KeyInput input, CallbackInfoReturnable<Boolean> cir) {
-        Slot slot = focusedSlot;
-        if (slot instanceof CreativeSlotAccessor wrapper) {
-            // The creative inventory tab wraps player slots and numbers them by screen handler id.
-            slot = wrapper.nbtmanager$getSlot();
+        if (NBTManagerController.isHookDisabled()) {
+            return;
         }
-        boolean handled = NBTManagerController.onKeyPress((HandledScreen<?>) (Object) this, slot, input);
-        if (handled) {
-            cir.setReturnValue(true);
+        try {
+            Slot slot = focusedSlot;
+            if (slot instanceof CreativeSlotAccessor wrapper) {
+                // The creative inventory tab wraps player slots and numbers them by screen handler id.
+                slot = wrapper.nbtmanager$getSlot();
+            }
+            if (NBTManagerController.onKeyPress((HandledScreen<?>) (Object) this, slot, input)) {
+                cir.setReturnValue(true);
+            }
+        } catch (RuntimeException ex) {
+            // This runs for every key press in every container: a failure must not break the game's input.
+            NBTManagerController.onHookFailure(ex);
         }
     }
 }

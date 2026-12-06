@@ -17,7 +17,7 @@ import java.util.function.IntFunction;
 public final class NBTManagerProtocol {
 
     /** Protocol version; the first field of every message. */
-    public static final int PROTOCOL = 4;
+    public static final int PROTOCOL = 5;
 
     /** Largest encoded text, bytes. */
     public static final int MAX_TEXT_BYTES = 4096;
@@ -27,8 +27,14 @@ public final class NBTManagerProtocol {
     public static final int MAX_ID_BYTES = 256;
     /** Largest encoded persistent data value, bytes. */
     public static final int MAX_VALUE_BYTES = 1024;
-    /** Largest encoded error detail, bytes. */
-    public static final int MAX_DETAIL_BYTES = 512;
+    /** Largest encoded value of a rejection reason, bytes. */
+    public static final int MAX_PROBLEM_ARG_BYTES = 256;
+    /** Most values of a rejection reason. */
+    public static final int MAX_PROBLEM_ARGS = 4;
+    /** Largest configurable text length, characters; the server's limit for names and lore lines. */
+    public static final int MAX_TEXT_CHARS = 1024;
+    /** Highest enchantment level the server may announce. */
+    public static final int MAX_ENCHANT_LEVEL = 255;
     /** Largest encoded component JSON of a preview line, bytes. */
     public static final int MAX_JSON_BYTES = 65536;
     /** Largest number of lore lines. */

@@ -86,12 +86,17 @@ public final class ColorPickerScreen extends Screen {
         int panelLeft = (width - PANEL_WIDTH) / 2;
         int panelTop = Math.max(MARGIN, (height - PANEL_HEIGHT) / 2);
         int bodyTop = panelTop + TITLE_HEIGHT;
-        int columnLeft = panelLeft + SQUARE_SIZE + MARGIN;
-        int columnWidth = PANEL_WIDTH - SQUARE_SIZE - MARGIN;
-        int step = CONTROL_HEIGHT + ROW_GAP;
 
         addDrawableChild(selector.createSquare(panelLeft, bodyTop, SQUARE_SIZE));
+        TextFieldWidget hexField = addControlColumn(panelLeft + SQUARE_SIZE + MARGIN, bodyTop,
+                PANEL_WIDTH - SQUARE_SIZE - MARGIN);
+        addFooter(panelLeft, bodyTop + SQUARE_SIZE + MARGIN);
+        setInitialFocus(hexField);
+    }
 
+    /** Adds the mode button, the sliders and the hex field right of the square; returns the hex field. */
+    private TextFieldWidget addControlColumn(int columnLeft, int bodyTop, int columnWidth) {
+        int step = CONTROL_HEIGHT + ROW_GAP;
         addDrawableChild(ButtonWidget.builder(modeText(), pressed -> {
             shadow = !shadow;
             pressed.setMessage(modeText());
@@ -107,11 +112,13 @@ public final class ColorPickerScreen extends Screen {
 
         TextFieldWidget hexField = addDrawableChild(
                 selector.createHexField(textRenderer, columnLeft, bodyTop + 3 * step, columnWidth, CONTROL_HEIGHT));
-
         swatchLeft = columnLeft;
         swatchTop = bodyTop + 4 * step;
+        return hexField;
+    }
 
-        int footerTop = bodyTop + SQUARE_SIZE + MARGIN;
+    private void addFooter(int panelLeft, int footerTop) {
+        int step = CONTROL_HEIGHT + ROW_GAP;
         int buttonWidth = (PANEL_WIDTH - ROW_GAP) / 2;
         addDrawableChild(ButtonWidget.builder(Text.translatable("nbtmanager.button.ok"), pressed -> {
             if (!shadow) {
@@ -128,7 +135,6 @@ public final class ColorPickerScreen extends Screen {
                         pressed -> client.setScreen(new RecentColorsScreen(this)))
                 .dimensions(panelLeft, footerTop + step, PANEL_WIDTH, CONTROL_HEIGHT)
                 .build());
-        setInitialFocus(hexField);
     }
 
     @Override

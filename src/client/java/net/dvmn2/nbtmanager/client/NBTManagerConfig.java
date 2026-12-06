@@ -9,7 +9,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -21,18 +20,33 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Player-side settings stored in {@code config/nbtmanager.json}.
  *
- * <p>Loaded lazily on first use; a missing or unreadable file yields the defaults. Unknown fields, such as the
- * {@code modifier} key of versions before 1.1.0, are ignored and dropped on the next save.
+ * <p>Loaded lazily on first use; a missing or unreadable file yields the defaults. A file that cannot be parsed
+ * is first copied to {@code nbtmanager.json.broken}, so the next save does not destroy it. Unknown fields, such as
+ * the {@code modifier} key of versions before 1.1.0, are ignored and dropped on the next save.
+ *
+ * <p>The state is read and changed on the client thread. {@link #save} turns it into text there and hands the text
+ * to a worker thread, which writes the file atomically; {@link #flush} waits for the last write when the game exits.
  */
 public final class NBTManagerConfig {
 
     private static final Logger LOGGER = LoggerFactory.getLogger("nbtmanager");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String FILE_NAME = "nbtmanager.json";
+    private static final String BROKEN_SUFFIX = ".broken";
+    private static final long FLUSH_TIMEOUT_SECONDS = 3L;
+    private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(task -> {
+        Thread thread = new Thread(task, "nbtmanager-config");
+        thread.setDaemon(true);
+        return thread;
+    });
 
     /** The most presets that are kept; the rest of a longer list is dropped on load. */
     public static final int MAX_PRESETS = 64;
@@ -77,15 +91,35 @@ public final class NBTManagerConfig {
         return instance;
     }
 
-    /** Writes the current configuration to disk. */
+    /** Writes the current configuration to disk; the file is written in the background. */
     public static synchronized void save() {
+        String json = GSON.toJson(get());
+        try {
+            WRITER.execute(() -> write(json));
+        } catch (RejectedExecutionException ex) {
+            // The writer is already shut down because the game is exiting; write here so nothing is lost.
+            write(json);
+        }
+    }
+
+    /** Waits until every pending write is on disk; called when the game exits. */
+    public static void flush() {
+        WRITER.shutdown();
+        try {
+            if (!WRITER.awaitTermination(FLUSH_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+                LOGGER.warn("The last write of {} did not finish in time", FILE_NAME);
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static void write(String json) {
         Path target = path();
         Path temporary = target.resolveSibling(FILE_NAME + ".tmp");
         try {
             Files.createDirectories(target.getParent());
-            try (Writer writer = Files.newBufferedWriter(temporary, StandardCharsets.UTF_8)) {
-                GSON.toJson(get(), writer);
-            }
+            Files.writeString(temporary, json, StandardCharsets.UTF_8);
             try {
                 Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             } catch (AtomicMoveNotSupportedException ex) {
@@ -102,7 +136,11 @@ public final class NBTManagerConfig {
         if (Files.isRegularFile(file)) {
             try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
                 loaded = GSON.fromJson(reader, NBTManagerConfig.class);
-            } catch (IOException | JsonParseException ex) {
+            } catch (JsonParseException ex) {
+                LOGGER.warn("Could not parse {}; using defaults. The broken file is kept as {}{}", file, FILE_NAME,
+                        BROKEN_SUFFIX, ex);
+                keepBrokenCopy(file);
+            } catch (IOException ex) {
                 LOGGER.warn("Could not read {}; using defaults", file, ex);
             }
         }
@@ -112,6 +150,14 @@ public final class NBTManagerConfig {
         loaded.sanitizePresets();
         loaded.sanitizeColors();
         return loaded;
+    }
+
+    private static void keepBrokenCopy(Path file) {
+        try {
+            Files.copy(file, file.resolveSibling(FILE_NAME + BROKEN_SUFFIX), StandardCopyOption.REPLACE_EXISTING);
+        } catch (IOException ex) {
+            LOGGER.warn("Could not keep a copy of the broken {}", file, ex);
+        }
     }
 
     /** Drops unusable presets and clamps the list to the allowed limits. */

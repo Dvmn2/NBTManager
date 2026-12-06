@@ -197,8 +197,11 @@ public final class EditorScreen extends Screen {
 
     /**
      * Handles the outcome of the save request.
+     *
+     * @param result  the outcome
+     * @param problem why the server rejected the data, or null when it gave no reason
      */
-    public void onResult(EditResult result, String detail) {
+    public void onResult(EditResult result, @Nullable Text problem) {
         saving = false;
         if (saveButton != null) {
             saveButton.active = true;
@@ -207,7 +210,7 @@ public final class EditorScreen extends Screen {
             leave();
             return;
         }
-        setStatus(Text.translatable(result.getTranslationKey(), detail), COLOR_ERROR);
+        setStatus(Text.translatable(result.getTranslationKey(), problem == null ? Text.empty() : problem), COLOR_ERROR);
     }
 
     /**
@@ -277,6 +280,19 @@ public final class EditorScreen extends Screen {
         contentHeight = height - HEADER_HEIGHT - FOOTER_HEIGHT;
         previewLeft = width - PREVIEW_WIDTH - MARGIN;
 
+        addTabButtons();
+        addFooterButtons();
+
+        currentTab.build(contentLeft, contentTop, contentWidth, contentHeight);
+        refreshPreview();
+        // The texts the item already has are rendered by the server too; without this the preview shows their
+        // source until the first edit.
+        if (previewDebounceTicks <= 0) {
+            previewDebounceTicks = 1;
+        }
+    }
+
+    private void addTabButtons() {
         int buttonTop = contentTop;
         for (EditorTab tab : tabs) {
             ButtonWidget button = ButtonWidget.builder(Text.translatable(tab.tab().getTranslationKey()),
@@ -287,14 +303,17 @@ public final class EditorScreen extends Screen {
             tabButtons.put(tab, addDrawableChild(button));
             buttonTop += BUTTON_HEIGHT + BUTTON_GAP;
         }
+    }
 
+    private void addFooterButtons() {
         int footerTop = height - FOOTER_BUTTON_OFFSET;
         saveButton = addDrawableChild(ButtonWidget.builder(Text.translatable("nbtmanager.button.save"),
                         pressed -> save())
                 .dimensions(contentLeft, footerTop, SAVE_BUTTON_WIDTH, BUTTON_HEIGHT)
                 .build());
         saveButton.active = !saving;
-        addDrawableChild(ButtonWidget.builder(Text.translatable("nbtmanager.button.cancel"), pressed -> leave())
+        // Cancel asks for confirmation like Esc does when there are unsaved changes.
+        addDrawableChild(ButtonWidget.builder(Text.translatable("nbtmanager.button.cancel"), pressed -> close())
                 .dimensions(contentLeft + SAVE_BUTTON_WIDTH + MARGIN, footerTop, CANCEL_BUTTON_WIDTH, BUTTON_HEIGHT)
                 .build());
 
@@ -304,14 +323,6 @@ public final class EditorScreen extends Screen {
                 .tooltip(Tooltip.of(Text.translatable("nbtmanager.view.tooltip")))
                 .build());
         updateViewButton();
-
-        currentTab.build(contentLeft, contentTop, contentWidth, contentHeight);
-        refreshPreview();
-        // The texts the item already has are rendered by the server too; without this the preview shows their
-        // source until the first edit.
-        if (previewDebounceTicks <= 0) {
-            previewDebounceTicks = 1;
-        }
     }
 
     @Override

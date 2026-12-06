@@ -11,6 +11,7 @@ import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -18,6 +19,10 @@ import java.util.Set;
 
 /** Edits the persistent data entries (plugin-defined keys) stored on an item. */
 public final class DataTab extends EditorTab {
+
+    /** Characters a value field takes; the byte limit of the protocol is checked on top of it when saving. */
+    private static final int VALUE_FIELD_LENGTH = NBTManagerProtocol.MAX_VALUE_BYTES;
+    private static final String ERROR_VALUE_TOO_LONG = "nbtmanager.error.value_too_long";
 
     private static final List<String> TYPES = List.of("string", "int", "long", "double", "float", "short", "byte");
     private static final int TYPE_BUTTON_WIDTH = 64;
@@ -99,6 +104,9 @@ public final class DataTab extends EditorTab {
             if (!seen.add(key.toString())) {
                 return ERROR_DUPLICATE;
             }
+            if (draft.value.getBytes(StandardCharsets.UTF_8).length > NBTManagerProtocol.MAX_VALUE_BYTES) {
+                return ERROR_VALUE_TOO_LONG;
+            }
             if (!isValidValue(draft.type, draft.value)) {
                 return ERROR_NUMBER;
             }
@@ -123,7 +131,7 @@ public final class DataTab extends EditorTab {
                 screen.onChanged(false);
             });
             int valueLeft = typeLeft + TYPE_BUTTON_WIDTH + GAP;
-            textField(valueLeft, rowTop, valueWidth, draft.value, NBTManagerProtocol.MAX_VALUE_BYTES / 4, value -> {
+            textField(valueLeft, rowTop, valueWidth, draft.value, VALUE_FIELD_LENGTH, value -> {
                 draft.value = value;
                 screen.onChanged(false);
             });
