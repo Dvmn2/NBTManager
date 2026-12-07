@@ -78,7 +78,7 @@ public final class NBTManagerController {
         if (!available || !(slot.inventory instanceof PlayerInventory) || stack.isEmpty()) {
             return false;
         }
-        if (NBTManagerState.isOpenPending()) {
+        if (NBTManagerState.isOpenPending(slot.getIndex())) {
             return true;
         }
         NBTManagerState.markOpenPending(slot.getIndex(), stack.copy());
@@ -100,10 +100,12 @@ public final class NBTManagerController {
     }
 
     public static void onItem(ItemPayload payload) {
-        NBTManagerState.PendingOpen pending = NBTManagerState.takePendingOpen();
+        if (payload.protocol() != NBTManagerProtocol.PROTOCOL) {
+            return;
+        }
+        NBTManagerState.PendingOpen pending = NBTManagerState.takePendingOpen(payload.slot());
         NBTManagerState.Hello hello = NBTManagerState.getHello();
-        if (payload.protocol() != NBTManagerProtocol.PROTOCOL || pending == null || hello == null
-                || pending.slot() != payload.slot()) {
+        if (pending == null || hello == null) {
             return;
         }
         MinecraftClient client = MinecraftClient.getInstance();

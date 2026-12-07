@@ -169,6 +169,7 @@
   "nbtmanager.problem.data_type_unknown": "unknown data type %1$s",
   "nbtmanager.problem.data_value_invalid": "'%1$s' is not a valid %2$s for %3$s",
   "nbtmanager.problem.text_rejected": "the text could not be processed: the markup is too complex",
+  "nbtmanager.problem.item_unreadable": "the item could not be read, see the server log",
   "nbtmanager.problem.unknown": "the server gave a reason this version does not know",
   "nbtmanager.error.value_too_long": "A value is longer than 1024 bytes.",
   "nbtmanager.symbols.failed": "Could not load the symbols"

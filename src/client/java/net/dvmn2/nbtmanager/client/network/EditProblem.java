@@ -41,7 +41,8 @@ public enum EditProblem {
     DATA_KEY_INVALID(31, "data_key_invalid"),
     DATA_TYPE_UNKNOWN(32, "data_type_unknown"),
     DATA_VALUE_INVALID(33, "data_value_invalid"),
-    TEXT_REJECTED(34, "text_rejected");
+    TEXT_REJECTED(34, "text_rejected"),
+    ITEM_UNREADABLE(35, "item_unreadable");
 
     private final int id;
     private final String name;

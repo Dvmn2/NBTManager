@@ -6,7 +6,7 @@ sends the edits to the server. Type: Fabric client mod. Companion server plugin:
 ## Requirements
 
 - Minecraft 1.21.11, Java 21, Fabric Loader 0.18.4 or newer, Fabric API 0.141.3+1.21.11 or newer
-- Server plugin `NBTManagerPlugin` 3.0.0 (the mod does nothing on servers without it)
+- Server plugin `NBTManagerPlugin` 3.1.0 (the mod does nothing on servers without it)
 
 ## Build and run
 

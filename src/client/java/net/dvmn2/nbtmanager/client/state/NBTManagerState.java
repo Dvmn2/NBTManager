@@ -47,10 +47,10 @@ public final class NBTManagerState {
         hello = value;
     }
 
-    /** Returns true while an open request is waiting for the server. */
-    public static boolean isOpenPending() {
+    /** Returns true while an open request for this slot is waiting for the server. */
+    public static boolean isOpenPending(int slot) {
         PendingOpen pending = pendingOpen;
-        return pending != null && System.nanoTime() - pending.deadlineNanos() < 0;
+        return pending != null && pending.slot() == slot && System.nanoTime() - pending.deadlineNanos() < 0;
     }
 
     public static void markOpenPending(int slot, ItemStack stack) {
@@ -60,6 +60,19 @@ public final class NBTManagerState {
     /** Returns the waiting open request and forgets it. */
     public static @Nullable PendingOpen takePendingOpen() {
         PendingOpen pending = pendingOpen;
+        pendingOpen = null;
+        return pending;
+    }
+
+    /**
+     * Returns the waiting open request and forgets it, but only if it is for this slot. An answer for an earlier
+     * request leaves the newer one waiting.
+     */
+    public static @Nullable PendingOpen takePendingOpen(int slot) {
+        PendingOpen pending = pendingOpen;
+        if (pending == null || pending.slot() != slot) {
+            return null;
+        }
         pendingOpen = null;
         return pending;
     }
