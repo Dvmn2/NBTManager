@@ -14,7 +14,8 @@ import net.minecraft.util.Identifier;
  * VarLong   fingerprint      (from the item message)
  * VarInt    sectionMask      (bit per Tab, see {@link Tab})
  * then, for each set bit in tab order, the section as described in {@link ItemPayload}; the Data section is
- * VarInt setCount, { String key, VarInt type, String value }[], VarInt removeCount, String[] removedKeys
+ * VarInt setCount, { String key, VarInt type, String value }[], VarInt removeCount, String[] removedKeys;
+ * the Special, Equipment, Food and Weapon sections are written as in the item message
  * </pre>
  *
  * @param data     the edited state

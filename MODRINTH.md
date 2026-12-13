@@ -4,7 +4,9 @@ Client mod that lets server administrators edit an item's name, lore, enchantmen
 
 ## Features
 - In creative mode, hover an item in your inventory and press Enter (rebindable in Controls) to open the editor
-- Tabs for general properties, name and lore, enchantments, attributes, tooltip visibility and data entries
+- Tabs for general properties, name and lore, enchantments, attributes, tooltip visibility and style, data entries, special items (potions, books, heads, compasses, fireworks, banners and more), equipment, food and spear components
+- Repair cost, dye color and armor trim in the General tab
+- Food and equipment components can follow the item type, be custom or be removed; a food's use remainder is picked from your inventory
 - Names and lore use MiniMessage markup, with a live preview rendered by the server
 - The Lore tab holds the custom name and one multi-line box for the lore: Enter starts a new lore line, a tag such as `<red>` stays active on the following lines until it is closed, and an empty box removes the lore
 - The Lore tab shows names and lore formatted by default: the tags are hidden and their effect (bold, colors, gradients and so on) is drawn right in the box, and you can type in it. The button right of Cancel switches to the view with the MiniMessage flags and back
@@ -80,7 +82,9 @@ All rights reserved.
 
 ### Возможности
 - В творческом режиме наведите курсор на предмет в инвентаре и нажмите Enter (клавишу можно сменить в настройках управления)
-- Вкладки: общее, описание, зачарования, атрибуты, подсказка и записи данных
+- Вкладки: общее, описание, зачарования, атрибуты, подсказка (в том числе стиль), записи данных, особые предметы (зелья, книги, головы, компасы, фейерверки, баннеры и другое), экипировка, еда и компоненты копья
+- Стоимость ремонта, цвет окраски и отделка брони во вкладке «Общее»
+- Компоненты еды и экипировки могут следовать типу предмета, быть своими или быть убраны; остаток после использования выбирается из вашего инвентаря
 - Названия и описание — разметка MiniMessage, предпросмотр рисует сервер
 - Вкладка «Описание» содержит название и одно многострочное поле для описания: Enter начинает новую строку, тег вроде `<red>` действует на следующих строках, пока его не закроют, пустое поле убирает описание
 - По умолчанию название и описание показаны отформатированными: теги скрыты, а их действие (жирный, цвета, градиенты и так далее) видно прямо в поле, и в нём можно печатать. Кнопка справа от «Отмена» переключает вид с флагами MiniMessage и обратно

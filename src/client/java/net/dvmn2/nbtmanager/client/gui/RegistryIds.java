@@ -6,6 +6,7 @@ import net.minecraft.enchantment.Enchantment;
 import net.minecraft.entity.attribute.EntityAttribute;
 import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
+import net.minecraft.registry.RegistryKey;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
@@ -78,6 +79,46 @@ public final class RegistryIds {
         return sorted(choices);
     }
 
+    /** Returns every sound event, sorted by identifier. */
+    public static List<Choice> soundChoices() {
+        return plain(Registries.SOUND_EVENT.getIds());
+    }
+
+    /** Returns every entity type, sorted by identifier. */
+    public static List<Choice> entityTypeChoices() {
+        return plain(Registries.ENTITY_TYPE.getIds());
+    }
+
+    /** Returns every status effect, sorted by identifier. */
+    public static List<Choice> effectChoices() {
+        return plain(Registries.STATUS_EFFECT.getIds());
+    }
+
+    /** Returns every potion type, sorted by identifier. */
+    public static List<Choice> potionChoices() {
+        return plain(Registries.POTION.getIds());
+    }
+
+    /** Returns every goat horn instrument known to the connected server, sorted by identifier. */
+    public static List<Choice> instrumentChoices() {
+        return dynamic(RegistryKeys.INSTRUMENT);
+    }
+
+    /** Returns every banner pattern known to the connected server, sorted by identifier. */
+    public static List<Choice> bannerPatternChoices() {
+        return dynamic(RegistryKeys.BANNER_PATTERN);
+    }
+
+    /** Returns every armor trim material known to the connected server, sorted by identifier. */
+    public static List<Choice> trimMaterialChoices() {
+        return dynamic(RegistryKeys.TRIM_MATERIAL);
+    }
+
+    /** Returns every armor trim pattern known to the connected server, sorted by identifier. */
+    public static List<Choice> trimPatternChoices() {
+        return dynamic(RegistryKeys.TRIM_PATTERN);
+    }
+
     public static boolean hasAttribute(Identifier id) {
         return Registries.ATTRIBUTE.containsId(id);
     }
@@ -90,6 +131,24 @@ public final class RegistryIds {
     /** Parses input; a missing namespace becomes {@code minecraft:}. Returns null if the text is not an identifier. */
     public static @Nullable Identifier parse(String text) {
         return Identifier.tryParse(text.trim());
+    }
+
+    /** Lists the entries of a registry that has no translated names; the identifier path is the name. */
+    private static List<Choice> plain(Iterable<Identifier> ids) {
+        List<Choice> choices = new ArrayList<>();
+        for (Identifier id : ids) {
+            choices.add(new Choice(id, Text.literal(id.getPath())));
+        }
+        return sorted(choices);
+    }
+
+    private static <T> List<Choice> dynamic(RegistryKey<Registry<T>> key) {
+        ClientWorld world = MinecraftClient.getInstance().world;
+        if (world == null) {
+            return List.of();
+        }
+        Registry<T> registry = world.getRegistryManager().getOrThrow(key);
+        return plain(registry.getIds());
     }
 
     private static List<Choice> sorted(List<Choice> choices) {

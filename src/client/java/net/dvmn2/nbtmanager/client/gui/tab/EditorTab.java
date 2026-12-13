@@ -1,6 +1,8 @@
 package net.dvmn2.nbtmanager.client.gui.tab;
 
 import net.dvmn2.nbtmanager.client.gui.EditorScreen;
+import net.dvmn2.nbtmanager.client.gui.RegistryIds;
+import net.dvmn2.nbtmanager.client.network.ComponentMode;
 import net.dvmn2.nbtmanager.client.network.ItemData;
 import net.dvmn2.nbtmanager.client.network.ItemPayload;
 import net.dvmn2.nbtmanager.client.network.Tab;
@@ -16,12 +18,15 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntFunction;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * One page of the editor. A tab keeps a mutable draft of its own section, lays it out as paged rows and
@@ -56,6 +61,7 @@ public abstract class EditorTab {
     /** Default text field limit for identifiers and short values. */
     protected static final int ID_LENGTH = 256;
 
+    private static final String PICKER_LABEL = "...";
     private static final int PAGER_HEIGHT = 22;
     private static final int PAGER_LABEL_OFFSET = 48;
     private static final int LABEL_TEXT_OFFSET = 5;
@@ -296,6 +302,54 @@ public abstract class EditorTab {
                 value -> Text.translatable(value == 1 ? "nbtmanager.toggle.on" : "nbtmanager.toggle.off"));
     }
 
+    /** A row that only shows a caption, used to title a group of rows. */
+    protected final Row headingRow(Text text) {
+        return new Row(CONTROL_HEIGHT, rowTop -> label(left, rowTop, text));
+    }
+
+    /**
+     * A labelled button that steps through the three states of a data component. Changing the state rebuilds the
+     * tab, because the rows of a component depend on it.
+     */
+    protected final Row modeRow(Text label, Supplier<ComponentMode> current, Consumer<ComponentMode> setter) {
+        return new Row(CONTROL_HEIGHT, rowTop -> {
+            label(left, rowTop, label);
+            button(left + LABEL_WIDTH, rowTop, width - LABEL_WIDTH, modeText(current.get()), () -> {
+                ComponentMode[] modes = ComponentMode.values();
+                setter.accept(modes[(current.get().ordinal() + 1) % modes.length]);
+                rebuild();
+                screen.onChanged(false);
+            });
+        });
+    }
+
+    private static Text modeText(ComponentMode mode) {
+        return Text.translatable("nbtmanager.mode." + mode.name().toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * A labelled identifier field with a button that opens a picker over a registry.
+     *
+     * @param choices     supplies the entries of the picker when it opens
+     * @param pickerTitle the picker's heading
+     */
+    protected final Row keyRow(Text label, String value, Consumer<String> setter,
+            Supplier<List<RegistryIds.Choice>> choices, Text pickerTitle) {
+        return new Row(CONTROL_HEIGHT, rowTop -> {
+            label(left, rowTop, label);
+            int fieldWidth = width - LABEL_WIDTH - SMALL_BUTTON - GAP;
+            textField(left + LABEL_WIDTH, rowTop, fieldWidth, value, ID_LENGTH, text -> {
+                setter.accept(text);
+                screen.onChanged(false);
+            });
+            button(left + LABEL_WIDTH + fieldWidth + GAP, rowTop, SMALL_BUTTON, Text.literal(PICKER_LABEL), () ->
+                    screen.openPicker(pickerTitle, choices.get(), Set.of(), id -> {
+                        setter.accept(id.toString());
+                        screen.onChanged(false);
+                    }));
+        });
+    }
+
     /** Colours a field red when its text is not accepted. */
     protected static void markValid(TextFieldWidget field, boolean valid) {
         field.setEditableColor(valid ? FIELD_COLOR : ERROR_COLOR);
@@ -338,6 +392,32 @@ public abstract class EditorTab {
             // Not a number: keep the fallback so that merging never fails.
             return fallback;
         }
+    }
+
+    protected static float parseFloat(String text, float fallback) {
+        Float value = parseFloatOrNull(text);
+        return value == null ? fallback : value;
+    }
+
+    /** Returns the number, or null when the text is not a finite number. */
+    protected static @Nullable Float parseFloatOrNull(String text) {
+        try {
+            float value = Float.parseFloat(text.trim());
+            return Float.isFinite(value) ? value : null;
+        } catch (NumberFormatException ex) {
+            // Not a number: the caller decides whether that is an error or means "keep the original".
+            return null;
+        }
+    }
+
+    /** Returns true if the text is empty or an identifier. */
+    protected static boolean isIdOrBlank(String text) {
+        return text.isBlank() || Identifier.tryParse(text.trim()) != null;
+    }
+
+    /** Returns the normalised identifier text, or an empty string for blank input. */
+    protected static String idOrEmpty(String text) {
+        return text.isBlank() ? "" : normalizeId(text);
     }
 
     /** Returns the normalised identifier text, or the trimmed input when it is not an identifier. */

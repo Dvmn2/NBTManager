@@ -5,12 +5,17 @@ import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.component.ComponentType;
 import net.minecraft.component.DataComponentTypes;
+import net.minecraft.component.type.DyedColorComponent;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.component.type.LoreComponent;
 import net.minecraft.enchantment.Enchantment;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.equipment.trim.ArmorTrim;
+import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
+import net.minecraft.item.equipment.trim.ArmorTrimPattern;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
+import net.minecraft.registry.entry.RegistryEntry;
 import net.minecraft.text.Text;
 import net.minecraft.util.Identifier;
 import net.minecraft.util.Rarity;
@@ -27,8 +32,9 @@ import java.util.function.Function;
 /**
  * Builds the approximate item the editor shows: a copy of the client's item with the draft applied.
  *
- * <p>Covers names, lore, amount, durability, unbreakable, glint, rarity, stack size and enchantments.
- * Attributes, tooltip flags, model data and persistent data are not previewed. Client thread only.
+ * <p>Covers names, lore, amount, durability, unbreakable, glint, rarity, stack size, enchantments, the dye color
+ * and the armor trim. Attributes, tooltip flags, model data, persistent data and the components of the Special,
+ * Equipment, Food and Weapon tabs are not previewed. Client thread only.
  */
 public final class ItemPreview {
 
@@ -100,6 +106,43 @@ public final class ItemPreview {
                 setOrRestore(stack, DataComponentTypes.STORED_ENCHANTMENTS,
                         enchantments(registry, draft.enchants().stored()));
             }
+            applyTrim(stack, world, general.trim());
+        }
+        applyColor(stack, general.color());
+    }
+
+    /** Shows the dye color of leather armor; items that cannot be dyed are left as they are. */
+    private static void applyColor(ItemStack stack, ItemData.@Nullable ColorEntry color) {
+        if (color == null || stack.get(DataComponentTypes.DYED_COLOR) == null && !color.present()) {
+            return;
+        }
+        if (color.present()) {
+            stack.set(DataComponentTypes.DYED_COLOR, new DyedColorComponent(color.rgb()));
+        } else {
+            setOrRestore(stack, DataComponentTypes.DYED_COLOR, null);
+        }
+    }
+
+    /** Shows the armor trim; a trim whose material or pattern the client does not know is skipped. */
+    private static void applyTrim(ItemStack stack, ClientWorld world, ItemData.@Nullable TrimEntry trim) {
+        if (trim == null) {
+            return;
+        }
+        if (!trim.present()) {
+            setOrRestore(stack, DataComponentTypes.TRIM, null);
+            return;
+        }
+        Identifier materialId = Identifier.tryParse(trim.material().trim());
+        Identifier patternId = Identifier.tryParse(trim.pattern().trim());
+        if (materialId == null || patternId == null) {
+            return;
+        }
+        Registry<ArmorTrimMaterial> materials = world.getRegistryManager().getOrThrow(RegistryKeys.TRIM_MATERIAL);
+        Registry<ArmorTrimPattern> patterns = world.getRegistryManager().getOrThrow(RegistryKeys.TRIM_PATTERN);
+        RegistryEntry<ArmorTrimMaterial> material = materials.getEntry(materialId).orElse(null);
+        RegistryEntry<ArmorTrimPattern> pattern = patterns.getEntry(patternId).orElse(null);
+        if (material != null && pattern != null) {
+            stack.set(DataComponentTypes.TRIM, new ArmorTrim(material, pattern));
         }
     }
 

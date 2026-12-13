@@ -32,7 +32,7 @@ src/client/java/net/dvmn2/nbtmanager/client
 ├── network/                  payload records, ItemData, EditResult, EditProblem, NBTManagerProtocol
 ├── state/                    NBTManagerState (hello, pending open request)
 ├── command/                  /nbtm tree
-└── gui/                      EditorScreen, PickerScreen, ColorPickerScreen, GradientScreen, RecentColorsScreen, SymbolsScreen,
+└── gui/                      EditorScreen, PickerScreen, ColorPickerScreen, SlotPickerScreen, GradientScreen, RecentColorsScreen, SymbolsScreen,
                               PresetMenuScreen, PresetSaveScreen, ColorSelector, ColorSquareWidget, Hsv, HueSlider, ValueSlider,
                               RichTextBox, MarkupView, MarkupFlag, MarkupEditor, SelectionAccess, ItemPreview, RegistryIds, tab/*
 ```
@@ -72,17 +72,17 @@ None.
 
 ## Protocol
 
-Protocol version 5; the format of each message is in the Javadoc of the payload class.
+Protocol version 6; the format of each message is in the Javadoc of the payload class.
 
 | Channel                  | Direction | Protocol | Class                    |
 |--------------------------|-----------|----------|--------------------------|
-| `dvmn2:nbtm_hello`       | S2C       | 5        | `HelloPayload`           |
-| `dvmn2:nbtm_open`        | C2S       | 5        | `OpenPayload`            |
-| `dvmn2:nbtm_item`        | S2C       | 5        | `ItemPayload`            |
-| `dvmn2:nbtm_save`        | C2S       | 5        | `SavePayload`            |
-| `dvmn2:nbtm_result`      | S2C       | 5        | `ResultPayload`          |
-| `dvmn2:nbtm_preview_req` | C2S       | 5        | `PreviewRequestPayload`  |
-| `dvmn2:nbtm_preview_res` | S2C       | 5        | `PreviewResponsePayload` |
+| `dvmn2:nbtm_hello`       | S2C       | 6        | `HelloPayload`           |
+| `dvmn2:nbtm_open`        | C2S       | 6        | `OpenPayload`            |
+| `dvmn2:nbtm_item`        | S2C       | 6        | `ItemPayload`            |
+| `dvmn2:nbtm_save`        | C2S       | 6        | `SavePayload`            |
+| `dvmn2:nbtm_result`      | S2C       | 6        | `ResultPayload`          |
+| `dvmn2:nbtm_preview_req` | C2S       | 6        | `PreviewRequestPayload`  |
+| `dvmn2:nbtm_preview_res` | S2C       | 6        | `PreviewResponsePayload` |
 
 A message with another protocol number, or a malformed one, is drained and ignored; it never disconnects the client.
 Server-bound payloads only implement encoding and client-bound payloads only decoding; the unused half of each codec
@@ -144,6 +144,17 @@ stored by the game in `options.txt`, not here. No cache and no downloads.
   requested after a 300 ms pause and cached by kind and text.
 - The item preview covers names, lore, amount, durability, unbreakable, glint, rarity, stack size and enchantments.
   Attributes, tooltip flags, model data and persistent data are not previewed.
+- The Special tab is built from the parts of the item that the server reports: a part is shown only when the item has it
+  (potion, suspicious stew, written book, head, compass, goat horn, axolotl and tropical fish bucket, firework rocket
+  and star, banner and shield). The tab is left out when the item has none, even for a player who may use it.
+- The Equipment, Food and Weapon tabs edit data components that every item can carry, so they are always offered. Each
+  component has three states (`ComponentMode`): the item type's default, custom and removed; the value rows appear
+  only in the custom state. A snapshot always carries the component's values (or a freshly built component's), so
+  switching to custom starts from them.
+- The use remainder is chosen with `SlotPickerScreen`, a grid of the player's inventory. The item message lists the
+  server's fingerprint of every other slot (`ItemPayload#slotFingerprints`); only those slots can be chosen, and a
+  save names the slot and its fingerprint, never the item. The preview does not cover these four tabs; it shows the
+  dye color and the armor trim of the General tab.
 - The Lore tab holds the custom name and the lore. The lore is one multi-line box; an empty box means no lore, so a
   lore of a single blank line cannot be typed but is kept while the box is untouched. The custom name belongs to the
   Lore section of the wire format.

@@ -7,7 +7,11 @@ public enum Tab {
     ENCHANTMENTS(2, "enchantments"),
     ATTRIBUTES(3, "attributes"),
     TOOLTIP(4, "tooltip"),
-    DATA(5, "data");
+    DATA(5, "data"),
+    SPECIAL(6, "special"),
+    EQUIPMENT(7, "equipment"),
+    FOOD(8, "food"),
+    WEAPON(9, "weapon");
 
     private final int bit;
     private final String name;

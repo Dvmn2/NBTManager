@@ -6,6 +6,7 @@ import net.dvmn2.nbtmanager.client.network.ItemPayload;
 import net.dvmn2.nbtmanager.client.network.Tab;
 import net.dvmn2.nbtmanager.client.state.NBTManagerState;
 import net.minecraft.text.Text;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -20,10 +21,12 @@ public final class TooltipTab extends EditorTab {
 
     private final Set<String> enabled;
     private boolean hideTooltip;
+    private String style;
 
     public TooltipTab(EditorScreen screen, ItemPayload source, NBTManagerState.Hello hello) {
         super(screen, source, hello);
         hideTooltip = source.data().tooltip().hideTooltip();
+        style = source.data().tooltip().style();
         enabled = new HashSet<>(source.data().tooltip().flags());
     }
 
@@ -37,6 +40,8 @@ public final class TooltipTab extends EditorTab {
         List<Row> rows = new ArrayList<>();
         rows.add(toggleRow(Text.translatable("nbtmanager.tooltip.hide_all"), () -> hideTooltip,
                 value -> hideTooltip = value));
+        rows.add(textRow(Text.translatable("nbtmanager.tooltip.style"), style, ID_LENGTH, null, 0,
+                value -> style = value, false));
         for (String flag : source.allFlags()) {
             rows.add(toggleRow(flagName(flag), () -> enabled.contains(flag), value -> {
                 if (value) {
@@ -62,7 +67,12 @@ public final class TooltipTab extends EditorTab {
                 flags.add(flag);
             }
         }
-        return base.withTooltip(new ItemData.Tooltip(hideTooltip, List.copyOf(flags)));
+        return base.withTooltip(new ItemData.Tooltip(hideTooltip, List.copyOf(flags), idOrEmpty(style)));
+    }
+
+    @Override
+    public @Nullable String validate() {
+        return isIdOrBlank(style) ? null : ERROR_ID;
     }
 
     /** Translates a flag name; a flag the mod has no translation for is shown under its own name. */

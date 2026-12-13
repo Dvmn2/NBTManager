@@ -7,9 +7,13 @@ import net.dvmn2.nbtmanager.client.gui.tab.AttributesTab;
 import net.dvmn2.nbtmanager.client.gui.tab.DataTab;
 import net.dvmn2.nbtmanager.client.gui.tab.EditorTab;
 import net.dvmn2.nbtmanager.client.gui.tab.EnchantmentsTab;
+import net.dvmn2.nbtmanager.client.gui.tab.EquipmentTab;
+import net.dvmn2.nbtmanager.client.gui.tab.FoodTab;
 import net.dvmn2.nbtmanager.client.gui.tab.GeneralTab;
 import net.dvmn2.nbtmanager.client.gui.tab.LoreTab;
+import net.dvmn2.nbtmanager.client.gui.tab.SpecialTab;
 import net.dvmn2.nbtmanager.client.gui.tab.TooltipTab;
+import net.dvmn2.nbtmanager.client.gui.tab.WeaponTab;
 import net.dvmn2.nbtmanager.client.network.EditResult;
 import net.dvmn2.nbtmanager.client.network.ItemData;
 import net.dvmn2.nbtmanager.client.network.ItemPayload;
@@ -17,6 +21,7 @@ import net.dvmn2.nbtmanager.client.network.NBTManagerProtocol;
 import net.dvmn2.nbtmanager.client.network.PreviewRequestPayload;
 import net.dvmn2.nbtmanager.client.network.PreviewResponsePayload;
 import net.dvmn2.nbtmanager.client.network.SavePayload;
+import net.dvmn2.nbtmanager.client.network.SpecialData;
 import net.dvmn2.nbtmanager.client.network.Tab;
 import net.dvmn2.nbtmanager.client.state.NBTManagerState;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -149,8 +154,30 @@ public final class EditorScreen extends Screen {
         if (Tab.DATA.isIn(mask)) {
             tabs.add(new DataTab(this, source, hello));
         }
+        addSpecialTab(mask, hello);
+        if (Tab.EQUIPMENT.isIn(mask)) {
+            tabs.add(new EquipmentTab(this, source, hello));
+        }
+        if (Tab.FOOD.isIn(mask)) {
+            tabs.add(new FoodTab(this, source, hello));
+        }
+        if (Tab.WEAPON.isIn(mask)) {
+            tabs.add(new WeaponTab(this, source, hello));
+        }
         firstTab = tabs.isEmpty() ? null : tabs.get(0);
         currentTab = firstTab;
+    }
+
+    /** Adds the Special tab when the player may use it and the item has at least one property it edits. */
+    private void addSpecialTab(int mask, NBTManagerState.Hello hello) {
+        SpecialData special = source.data().special();
+        boolean hasPart = special.potion() != null || special.stew() != null || special.book() != null
+                || special.skull() != null || special.compass() != null || special.horn() != null
+                || special.axolotl() != null || special.fish() != null || special.rocket() != null
+                || special.star() != null || special.banner() != null;
+        if (Tab.SPECIAL.isIn(mask) && hasPart) {
+            tabs.add(new SpecialTab(this, source, hello));
+        }
     }
 
     // ---------- API for tabs ----------
