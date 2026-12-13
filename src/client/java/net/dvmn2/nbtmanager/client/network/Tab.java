@@ -11,7 +11,8 @@ public enum Tab {
     SPECIAL(6, "special"),
     EQUIPMENT(7, "equipment"),
     FOOD(8, "food"),
-    WEAPON(9, "weapon");
+    WEAPON(9, "weapon"),
+    MATERIAL(10, "material");
 
     private final int bit;
     private final String name;

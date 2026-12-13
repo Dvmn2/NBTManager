@@ -35,6 +35,8 @@ import java.util.List;
  * Data:       VarInt n, { String key, VarInt type, String value }[n]
  * Special:    see {@link SpecialCodec}
  * Equipment, Food, Weapon: see {@link ComponentCodec}
+ * Material:   String material; VarInt n, String[n] options    (the current item type, then every type the item can
+ *             become, weakest tier first, the current one included; empty when it cannot be changed)
  * </pre>
  *
  * @param slotFingerprints fingerprints of the other inventory slots, by Bukkit slot number

@@ -177,6 +177,8 @@
   "nbtmanager.tab.equipment": "Equipment",
   "nbtmanager.tab.food": "Food",
   "nbtmanager.tab.weapon": "Weapon",
+  "nbtmanager.tab.material": "Material",
+  "nbtmanager.material.heading": "Material of this item (name, enchantments and data are kept)",
   "nbtmanager.mode.default": "Item default",
   "nbtmanager.mode.custom": "Custom",
   "nbtmanager.mode.removed": "Removed",
@@ -383,5 +385,6 @@
   "nbtmanager.problem.remainder_changed": "the item chosen as the use remainder has changed. Open the editor again",
   "nbtmanager.problem.kinetic_ticks_range": "the tick count must be in 0..%1$s",
   "nbtmanager.problem.kinetic_number_range": "the number must be finite and within +-%1$s",
-  "nbtmanager.problem.component_mode_unknown": "unknown component state %1$s"
+  "nbtmanager.problem.component_mode_unknown": "unknown component state %1$s",
+  "nbtmanager.problem.material_not_allowed": "this item cannot be changed to %1$s"
 }

@@ -4,8 +4,9 @@ Client mod that lets server administrators edit an item's name, lore, enchantmen
 
 ## Features
 - In creative mode, hover an item in your inventory and press Enter (rebindable in Controls) to open the editor
-- Tabs for general properties, name and lore, enchantments, attributes, tooltip visibility and style, data entries, special items (potions, books, heads, compasses, fireworks, banners and more), equipment, food and spear components
+- Tabs for general properties, name and lore, enchantments, attributes, tooltip visibility and style, data entries, special items (potions, books, heads, compasses, fireworks, banners and more), equipment, food, spear components and the material of tools and armor
 - Repair cost, dye color and armor trim in the General tab
+- The Material tab changes a tool or an armor piece to another material (for example a wooden sword to an iron one) and keeps its name, enchantments and data; it appears only for items the server allows to change
 - Food and equipment components can follow the item type, be custom or be removed; a food's use remainder is picked from your inventory
 - Names and lore use MiniMessage markup, with a live preview rendered by the server
 - The Lore tab holds the custom name and one multi-line box for the lore: Enter starts a new lore line, a tag such as `<red>` stays active on the following lines until it is closed, and an empty box removes the lore
@@ -82,8 +83,9 @@ All rights reserved.
 
 ### Возможности
 - В творческом режиме наведите курсор на предмет в инвентаре и нажмите Enter (клавишу можно сменить в настройках управления)
-- Вкладки: общее, описание, зачарования, атрибуты, подсказка (в том числе стиль), записи данных, особые предметы (зелья, книги, головы, компасы, фейерверки, баннеры и другое), экипировка, еда и компоненты копья
+- Вкладки: общее, описание, зачарования, атрибуты, подсказка (в том числе стиль), записи данных, особые предметы (зелья, книги, головы, компасы, фейерверки, баннеры и другое), экипировка, еда, компоненты копья и материал инструментов и брони
 - Стоимость ремонта, цвет окраски и отделка брони во вкладке «Общее»
+- Вкладка «Материал» меняет материал инструмента или брони (например, деревянный меч на железный) и сохраняет название, зачарования и данные; она есть только у предметов, которые сервер разрешает менять
 - Компоненты еды и экипировки могут следовать типу предмета, быть своими или быть убраны; остаток после использования выбирается из вашего инвентаря
 - Названия и описание — разметка MiniMessage, предпросмотр рисует сервер
 - Вкладка «Описание» содержит название и одно многострочное поле для описания: Enter начинает новую строку, тег вроде `<red>` действует на следующих строках, пока его не закроют, пустое поле убирает описание

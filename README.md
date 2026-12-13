@@ -72,17 +72,17 @@ None.
 
 ## Protocol
 
-Protocol version 6; the format of each message is in the Javadoc of the payload class.
+Protocol version 7; the format of each message is in the Javadoc of the payload class.
 
 | Channel                  | Direction | Protocol | Class                    |
 |--------------------------|-----------|----------|--------------------------|
-| `dvmn2:nbtm_hello`       | S2C       | 6        | `HelloPayload`           |
-| `dvmn2:nbtm_open`        | C2S       | 6        | `OpenPayload`            |
-| `dvmn2:nbtm_item`        | S2C       | 6        | `ItemPayload`            |
-| `dvmn2:nbtm_save`        | C2S       | 6        | `SavePayload`            |
-| `dvmn2:nbtm_result`      | S2C       | 6        | `ResultPayload`          |
-| `dvmn2:nbtm_preview_req` | C2S       | 6        | `PreviewRequestPayload`  |
-| `dvmn2:nbtm_preview_res` | S2C       | 6        | `PreviewResponsePayload` |
+| `dvmn2:nbtm_hello`       | S2C       | 7        | `HelloPayload`           |
+| `dvmn2:nbtm_open`        | C2S       | 7        | `OpenPayload`            |
+| `dvmn2:nbtm_item`        | S2C       | 7        | `ItemPayload`            |
+| `dvmn2:nbtm_save`        | C2S       | 7        | `SavePayload`            |
+| `dvmn2:nbtm_result`      | S2C       | 7        | `ResultPayload`          |
+| `dvmn2:nbtm_preview_req` | C2S       | 7        | `PreviewRequestPayload`  |
+| `dvmn2:nbtm_preview_res` | S2C       | 7        | `PreviewResponsePayload` |
 
 A message with another protocol number, or a malformed one, is drained and ignored; it never disconnects the client.
 Server-bound payloads only implement encoding and client-bound payloads only decoding; the unused half of each codec
@@ -155,6 +155,10 @@ stored by the game in `options.txt`, not here. No cache and no downloads.
   server's fingerprint of every other slot (`ItemPayload#slotFingerprints`); only those slots can be chosen, and a
   save names the slot and its fingerprint, never the item. The preview does not cover these four tabs; it shows the
   dye color and the armor trim of the General tab.
+- The Material tab holds no table of item types. The Material section of the item message lists the types the server
+  allows the item to become (`MaterialData#options`, weakest tier first); the tab shows one button per type and is left
+  out when the list is empty, even for a player who may use it. A save sends only the chosen type, and the server checks
+  it again. The preview follows the choice: `ItemPreview` copies the components onto a stack of the chosen type.
 - The Lore tab holds the custom name and the lore. The lore is one multi-line box; an empty box means no lore, so a
   lore of a single blank line cannot be typed but is kept while the box is untouched. The custom name belongs to the
   Lore section of the wire format.

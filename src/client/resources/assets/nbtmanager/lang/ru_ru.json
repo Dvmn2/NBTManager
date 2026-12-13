@@ -177,6 +177,8 @@
   "nbtmanager.tab.equipment": "Экипировка",
   "nbtmanager.tab.food": "Еда",
   "nbtmanager.tab.weapon": "Оружие",
+  "nbtmanager.tab.material": "Материал",
+  "nbtmanager.material.heading": "Материал предмета (название, зачарования и данные сохраняются)",
   "nbtmanager.mode.default": "По умолчанию",
   "nbtmanager.mode.custom": "Своё",
   "nbtmanager.mode.removed": "Убрано",
@@ -383,5 +385,6 @@
   "nbtmanager.problem.remainder_changed": "предмет, выбранный как остаток, изменился. Откройте редактор заново",
   "nbtmanager.problem.kinetic_ticks_range": "число тиков должно быть от 0 до %1$s",
   "nbtmanager.problem.kinetic_number_range": "число должно быть конечным и в пределах ±%1$s",
-  "nbtmanager.problem.component_mode_unknown": "неизвестное состояние компонента %1$s"
+  "nbtmanager.problem.component_mode_unknown": "неизвестное состояние компонента %1$s",
+  "nbtmanager.problem.material_not_allowed": "этот предмет нельзя заменить на %1$s"
 }

@@ -15,7 +15,8 @@ import net.minecraft.util.Identifier;
  * VarInt    sectionMask      (bit per Tab, see {@link Tab})
  * then, for each set bit in tab order, the section as described in {@link ItemPayload}; the Data section is
  * VarInt setCount, { String key, VarInt type, String value }[], VarInt removeCount, String[] removedKeys;
- * the Special, Equipment, Food and Weapon sections are written as in the item message
+ * the Special, Equipment, Food and Weapon sections are written as in the item message; the Material section is
+ * String material, VarInt 0 (the requested item type, no options)
  * </pre>
  *
  * @param data     the edited state

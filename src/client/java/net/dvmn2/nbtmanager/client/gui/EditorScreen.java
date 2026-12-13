@@ -11,6 +11,7 @@ import net.dvmn2.nbtmanager.client.gui.tab.EquipmentTab;
 import net.dvmn2.nbtmanager.client.gui.tab.FoodTab;
 import net.dvmn2.nbtmanager.client.gui.tab.GeneralTab;
 import net.dvmn2.nbtmanager.client.gui.tab.LoreTab;
+import net.dvmn2.nbtmanager.client.gui.tab.MaterialTab;
 import net.dvmn2.nbtmanager.client.gui.tab.SpecialTab;
 import net.dvmn2.nbtmanager.client.gui.tab.TooltipTab;
 import net.dvmn2.nbtmanager.client.gui.tab.WeaponTab;
@@ -163,6 +164,10 @@ public final class EditorScreen extends Screen {
         }
         if (Tab.WEAPON.isIn(mask)) {
             tabs.add(new WeaponTab(this, source, hello));
+        }
+        // An item that cannot change its type gets no tab, whatever the permission says.
+        if (Tab.MATERIAL.isIn(mask) && !source.data().material().options().isEmpty()) {
+            tabs.add(new MaterialTab(this, source, hello));
         }
         firstTab = tabs.isEmpty() ? null : tabs.get(0);
         currentTab = firstTab;

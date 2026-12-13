@@ -22,6 +22,7 @@ import java.util.Set;
  * @param equipment  the equippable component
  * @param food       the food, consumable and use remainder components
  * @param weapon     the kinetic and piercing weapon components
+ * @param material   the item type and the types it can be changed to
  */
 public record ItemData(
         General general,
@@ -33,7 +34,8 @@ public record ItemData(
         SpecialData special,
         EquipmentData equipment,
         FoodData food,
-        WeaponData weapon) {
+        WeaponData weapon,
+        MaterialData material) {
 
     /**
      * General item properties.
@@ -156,52 +158,66 @@ public record ItemData(
                         new FoodData.Remainder(ComponentMode.DEFAULT, null, -1, 0L)),
                 new WeaponData(
                         new WeaponData.Kinetic(ComponentMode.DEFAULT, 0, 10, 1f, 0f, "", "", null, null, null),
-                        new WeaponData.Piercing(ComponentMode.DEFAULT, false, false, "", "")));
+                        new WeaponData.Piercing(ComponentMode.DEFAULT, false, false, "", "")),
+                new MaterialData("", List.of()));
     }
 
     public ItemData withGeneral(General value) {
-        return new ItemData(value, lore, enchants, attributes, tooltip, data, special, equipment, food, weapon);
+        return new ItemData(value, lore, enchants, attributes, tooltip, data, special, equipment, food, weapon,
+                material);
     }
 
     public ItemData withLore(Lore value) {
-        return new ItemData(general, value, enchants, attributes, tooltip, data, special, equipment, food, weapon);
+        return new ItemData(general, value, enchants, attributes, tooltip, data, special, equipment, food, weapon,
+                material);
     }
 
     public ItemData withEnchants(Enchants value) {
-        return new ItemData(general, lore, value, attributes, tooltip, data, special, equipment, food, weapon);
+        return new ItemData(general, lore, value, attributes, tooltip, data, special, equipment, food, weapon,
+                material);
     }
 
     public ItemData withAttributes(List<AttributeEntry> value) {
-        return new ItemData(general, lore, enchants, value, tooltip, data, special, equipment, food, weapon);
+        return new ItemData(general, lore, enchants, value, tooltip, data, special, equipment, food, weapon, material);
     }
 
     public ItemData withTooltip(Tooltip value) {
-        return new ItemData(general, lore, enchants, attributes, value, data, special, equipment, food, weapon);
+        return new ItemData(general, lore, enchants, attributes, value, data, special, equipment, food, weapon,
+                material);
     }
 
     public ItemData withData(List<DataEntry> value) {
-        return new ItemData(general, lore, enchants, attributes, tooltip, value, special, equipment, food, weapon);
+        return new ItemData(general, lore, enchants, attributes, tooltip, value, special, equipment, food, weapon,
+                material);
     }
 
     public ItemData withSpecial(SpecialData value) {
-        return new ItemData(general, lore, enchants, attributes, tooltip, data, value, equipment, food, weapon);
+        return new ItemData(general, lore, enchants, attributes, tooltip, data, value, equipment, food, weapon,
+                material);
     }
 
     public ItemData withEquipment(EquipmentData value) {
-        return new ItemData(general, lore, enchants, attributes, tooltip, data, special, value, food, weapon);
+        return new ItemData(general, lore, enchants, attributes, tooltip, data, special, value, food, weapon, material);
     }
 
     public ItemData withFood(FoodData value) {
-        return new ItemData(general, lore, enchants, attributes, tooltip, data, special, equipment, value, weapon);
+        return new ItemData(general, lore, enchants, attributes, tooltip, data, special, equipment, value, weapon,
+                material);
     }
 
     public ItemData withWeapon(WeaponData value) {
-        return new ItemData(general, lore, enchants, attributes, tooltip, data, special, equipment, food, value);
+        return new ItemData(general, lore, enchants, attributes, tooltip, data, special, equipment, food, value,
+                material);
+    }
+
+    public ItemData withMaterial(MaterialData value) {
+        return new ItemData(general, lore, enchants, attributes, tooltip, data, special, equipment, food, weapon,
+                value);
     }
 
     // ---------- Decoding (S2C item) ----------
 
-    /** Reads all ten sections of an item snapshot. */
+    /** Reads all eleven sections of an item snapshot. */
     public static ItemData read(PacketByteBuf buf) {
         General general = readGeneral(buf);
         Lore lore = readLore(buf);
@@ -215,7 +231,9 @@ public record ItemData(
         EquipmentData equipment = ComponentCodec.readEquipment(buf);
         FoodData food = ComponentCodec.readFood(buf);
         WeaponData weapon = ComponentCodec.readWeapon(buf);
-        return new ItemData(general, lore, enchants, attributes, tooltip, data, special, equipment, food, weapon);
+        MaterialData material = readMaterial(buf);
+        return new ItemData(general, lore, enchants, attributes, tooltip, data, special, equipment, food, weapon,
+                material);
     }
 
     /** Reads a list of strings with explicit limits. */
@@ -226,6 +244,12 @@ public record ItemData(
             values.add(buf.readString(maxBytes));
         }
         return List.copyOf(values);
+    }
+
+    private static MaterialData readMaterial(PacketByteBuf buf) {
+        String material = buf.readString(NBTManagerProtocol.MAX_ID_BYTES);
+        return new MaterialData(material, readStrings(buf, NBTManagerProtocol.MAX_MATERIAL_OPTIONS,
+                NBTManagerProtocol.MAX_ID_BYTES));
     }
 
     private static General readGeneral(PacketByteBuf buf) {
@@ -373,6 +397,11 @@ public record ItemData(
         }
         if (Tab.WEAPON.isIn(mask)) {
             ComponentCodec.writeWeapon(buf, weapon);
+        }
+        if (Tab.MATERIAL.isIn(mask)) {
+            // The options are the server's to list; a save carries none, as the shared format allows.
+            buf.writeString(material.material(), NBTManagerProtocol.MAX_ID_BYTES);
+            writeStrings(buf, List.of(), NBTManagerProtocol.MAX_MATERIAL_OPTIONS);
         }
     }
 

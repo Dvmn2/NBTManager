@@ -17,7 +17,7 @@ import java.util.function.IntFunction;
 public final class NBTManagerProtocol {
 
     /** Protocol version; the first field of every message. */
-    public static final int PROTOCOL = 6;
+    public static final int PROTOCOL = 7;
 
     /** Largest encoded text, bytes. */
     public static final int MAX_TEXT_BYTES = 4096;
@@ -41,6 +41,8 @@ public final class NBTManagerProtocol {
     public static final int MAX_LORE_LINES = 128;
     /** Largest number of enchantment, attribute or data entries. */
     public static final int MAX_ENTRIES = 64;
+    /** Largest number of item types an item can be changed to. */
+    public static final int MAX_MATERIAL_OPTIONS = 16;
     /** Largest number of item flags. */
     public static final int MAX_FLAGS = 32;
     /** Largest number of custom model data values per list. */

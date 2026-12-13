@@ -9,10 +9,12 @@ import net.minecraft.component.type.DyedColorComponent;
 import net.minecraft.component.type.ItemEnchantmentsComponent;
 import net.minecraft.component.type.LoreComponent;
 import net.minecraft.enchantment.Enchantment;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.equipment.trim.ArmorTrim;
 import net.minecraft.item.equipment.trim.ArmorTrimMaterial;
 import net.minecraft.item.equipment.trim.ArmorTrimPattern;
+import net.minecraft.registry.Registries;
 import net.minecraft.registry.Registry;
 import net.minecraft.registry.RegistryKeys;
 import net.minecraft.registry.entry.RegistryEntry;
@@ -34,7 +36,8 @@ import java.util.function.Function;
  *
  * <p>Covers names, lore, amount, durability, unbreakable, glint, rarity, stack size, enchantments, the dye color
  * and the armor trim. Attributes, tooltip flags, model data, persistent data and the components of the Special,
- * Equipment, Food and Weapon tabs are not previewed. Client thread only.
+ * Equipment, Food and Weapon tabs are not previewed. The item type of the Material tab is previewed. Client
+ * thread only.
  */
 public final class ItemPreview {
 
@@ -63,7 +66,7 @@ public final class ItemPreview {
      */
     public static ItemStack build(ItemStack base, ItemData draft, MinecraftClient client,
             BiFunction<Integer, String, Text> text, Function<List<String>, List<Text>> loreText) {
-        ItemStack stack = base.copy();
+        ItemStack stack = withMaterial(base, draft);
         try {
             apply(stack, draft, client, text, loreText);
         } catch (RuntimeException ex) {
@@ -75,6 +78,16 @@ public final class ItemPreview {
             return base.copy();
         }
         return stack;
+    }
+
+    /** Returns a copy of {@code base} of the item type the draft chooses; the components are kept. */
+    private static ItemStack withMaterial(ItemStack base, ItemData draft) {
+        Identifier id = Identifier.tryParse(draft.material().material());
+        if (id == null || !Registries.ITEM.containsId(id)) {
+            return base.copy();
+        }
+        Item item = Registries.ITEM.get(id);
+        return item == base.getItem() ? base.copy() : base.copyComponentsToNewStack(item, base.getCount());
     }
 
     private static void apply(ItemStack stack, ItemData draft, MinecraftClient client,

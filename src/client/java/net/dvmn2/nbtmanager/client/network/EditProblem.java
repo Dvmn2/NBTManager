@@ -79,7 +79,8 @@ public enum EditProblem {
     REMAINDER_CHANGED(69, "remainder_changed"),
     KINETIC_TICKS_RANGE(70, "kinetic_ticks_range"),
     KINETIC_NUMBER_RANGE(71, "kinetic_number_range"),
-    COMPONENT_MODE_UNKNOWN(72, "component_mode_unknown");
+    COMPONENT_MODE_UNKNOWN(72, "component_mode_unknown"),
+    MATERIAL_NOT_ALLOWED(73, "material_not_allowed");
 
     private final int id;
     private final String name;
